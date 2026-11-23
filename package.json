@@ -21,7 +21,9 @@
     "py:check": "pnpm py:lint && pnpm py:typecheck && pnpm py:test",
     "check:all": "pnpm check && pnpm py:check",
     "prepare": "husky",
-    "dev:web": "pnpm --filter @classor/web dev"
+    "dev:web": "pnpm --filter @classor/web dev",
+    "db:migrate": "pnpm --filter @classor/web db:migrate",
+    "db:seed": "pnpm --filter @classor/web db:seed"
   },
   "devDependencies": {
     "husky": "^9.1.7",

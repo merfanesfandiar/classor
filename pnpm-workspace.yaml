@@ -4,8 +4,8 @@ packages:
 
 # pnpm blocks dependency lifecycle scripts by default. Allowlist only the
 # packages that genuinely need native builds; review any new entry.
-onlyBuiltDependencies:
-  - esbuild
-  - sharp
-  - unrs-resolver
-  - "@tailwindcss/oxide"
+allowBuilds:
+  esbuild: true
+  sharp: true
+  unrs-resolver: true
+  "@tailwindcss/oxide": true

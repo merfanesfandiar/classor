@@ -18,7 +18,29 @@ export default tseslint.config(
       ...nextPlugin.configs.recommended.rules,
       ...nextPlugin.configs["core-web-vitals"].rules,
       ...reactHooks.configs.recommended.rules,
+      // Structural ownership rule: raw DB access only inside the data layer.
+      "no-restricted-imports": [
+        "error",
+        {
+          patterns: [
+            {
+              group: ["**/server/db/**", "@/server/db/**"],
+              message:
+                "Use the scoped data layer (src/server/data) — raw DB access is banned outside it.",
+            },
+          ],
+        },
+      ],
     },
+  },
+  {
+    files: [
+      "src/server/data/**/*.ts",
+      "src/server/db/**/*.ts",
+      "src/test/**/*.ts",
+      "src/**/*.test.ts",
+    ],
+    rules: { "no-restricted-imports": "off" },
   },
   {
     files: ["*.ts", "*.mjs"],

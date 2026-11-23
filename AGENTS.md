@@ -101,6 +101,11 @@ pnpm py:format                        # Ruff format + autofix
 # Individual
 pnpm lint / pnpm typecheck / pnpm test / pnpm build
 pnpm py:lint / pnpm py:typecheck / pnpm py:test
+
+# Database (web app schema)
+pnpm db:migrate                       # apply migrations (needs compose services up)
+pnpm db:seed                          # dev demo user (requires SEED_PASSWORD in apps/web/.env)
+pnpm --filter @classor/web db:generate  # generate a new migration after schema changes
 ```
 
 The app **refuses to boot** with invalid env — that is intended. Fix the env, never loosen the schema.

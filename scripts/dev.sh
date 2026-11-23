@@ -3,6 +3,11 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
+if [ ! -f .env ]; then
+  cp .env.example .env
+  echo "Created .env from .env.example (registry mirror for Iran)."
+fi
+
 for app in web processing; do
   if [ ! -f "apps/$app/.env" ]; then
     cp "apps/$app/.env.example" "apps/$app/.env"

@@ -14,6 +14,8 @@ const envSchema = z.object({
   S3_SECRET_KEY: z.string().min(1),
   PROCESSING_INTERNAL_URL: z.url(),
   PROCESSING_INTERNAL_TOKEN: z.string().min(32),
+  // Optional; only the dev seed script reads it. Never a real credential.
+  SEED_PASSWORD: z.string().min(8).optional(),
 });
 
 export type Env = z.infer<typeof envSchema>;

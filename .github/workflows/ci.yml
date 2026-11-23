@@ -1,0 +1,46 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:18-alpine
+        env:
+          POSTGRES_USER: classor
+          POSTGRES_PASSWORD: classor_dev_only
+          POSTGRES_DB: classor
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U classor -d classor"
+          --health-interval 5s --health-timeout 3s --health-retries 10
+      redis:
+        image: redis:8-alpine
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 5s --health-timeout 3s --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+      - uses: astral-sh/setup-uv@v6
+      - run: pnpm install --frozen-lockfile
+      - run: uv sync --directory apps/processing
+      - run: cp apps/web/.env.example apps/web/.env
+      - run: cp apps/processing/.env.example apps/processing/.env
+      # CI services publish on standard ports; the dev mirror/5433 mapping is local-only.
+      - run: sed -i 's/localhost:5433/localhost:5432/' apps/web/.env apps/processing/.env
+      - run: pnpm db:migrate
+      - run: pnpm check:all
+      - run: pnpm build
