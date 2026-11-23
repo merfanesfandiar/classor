@@ -8,8 +8,8 @@
   "scripts": {
     "dev": "bash scripts/dev.sh",
     "build": "pnpm --filter @classor/web build",
-    "lint": "pnpm --filter @classor/web lint",
-    "typecheck": "pnpm --filter @classor/web typecheck",
+    "lint": "eslint .",
+    "typecheck": "pnpm -r typecheck",
     "test": "pnpm --filter @classor/web test",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
@@ -26,8 +26,12 @@
     "db:seed": "pnpm --filter @classor/web db:seed"
   },
   "devDependencies": {
+    "@next/eslint-plugin-next": "^16.4.6",
+    "eslint": "^10.15.0",
+    "eslint-plugin-react-hooks": "^7.1.1",
     "husky": "^9.1.7",
     "lint-staged": "^17.6.2",
-    "prettier": "3.8.4"
+    "prettier": "3.8.4",
+    "typescript-eslint": "^8.73.0"
   }
 }

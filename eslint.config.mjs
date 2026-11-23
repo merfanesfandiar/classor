@@ -3,9 +3,9 @@ import nextPlugin from "@next/eslint-plugin-next";
 import reactHooks from "eslint-plugin-react-hooks";
 
 export default tseslint.config(
-  { ignores: [".next/**", "next-env.d.ts"] },
+  { ignores: ["**/.next/**", "**/node_modules/**", "**/next-env.d.ts", "**/dist/**"] },
   {
-    files: ["src/**/*.{ts,tsx}"],
+    files: ["apps/web/src/**/*.{ts,tsx}"],
     extends: [...tseslint.configs.strictTypeChecked],
     languageOptions: {
       parserOptions: { projectService: true },
@@ -17,6 +17,7 @@ export default tseslint.config(
     rules: {
       ...nextPlugin.configs.recommended.rules,
       ...nextPlugin.configs["core-web-vitals"].rules,
+      "@next/next/no-html-link-for-pages": ["error", "apps/web/src/app"],
       ...reactHooks.configs.recommended.rules,
       // Structural ownership rule: raw DB access only inside the data layer.
       "no-restricted-imports": [
@@ -35,15 +36,25 @@ export default tseslint.config(
   },
   {
     files: [
-      "src/server/data/**/*.ts",
-      "src/server/db/**/*.ts",
-      "src/test/**/*.ts",
-      "src/**/*.test.ts",
+      "apps/web/src/server/data/**/*.ts",
+      "apps/web/src/server/db/**/*.ts",
+      "apps/web/src/test/**/*.ts",
+      "apps/web/src/**/*.test.ts",
     ],
     rules: { "no-restricted-imports": "off" },
   },
   {
-    files: ["*.ts", "*.mjs"],
+    files: ["packages/ui/src/**/*.{ts,tsx}"],
+    extends: [...tseslint.configs.strictTypeChecked],
+    languageOptions: {
+      parserOptions: { projectService: true },
+    },
+    plugins: { "react-hooks": reactHooks },
+    rules: { ...reactHooks.configs.recommended.rules },
+  },
+  {
+    files: ["**/*.ts", "**/*.mjs"],
+    ignores: ["apps/web/src/**", "packages/ui/src/**"],
     extends: [...tseslint.configs.recommended],
   },
 );
