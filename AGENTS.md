@@ -87,10 +87,9 @@ cp apps/web/.env.example apps/web/.env
 cp apps/processing/.env.example apps/processing/.env
 docker compose up -d                  # Postgres, Redis, MinIO
 
-# Run
-pnpm dev                              # web on http://localhost:3000
-uv run --directory apps/processing uvicorn classor_processing.main:app \
-  --app-dir src --reload --port 8001  # processing on http://localhost:8001
+# Run — one command brings up services + web + processing
+pnpm dev                              # web :3000, processing :8001 (auto-copies .env if missing)
+pnpm dev:web                          # web only (services must already be up)
 
 # Quality gates (run before every commit)
 pnpm check                            # web: lint + typecheck + tests

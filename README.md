@@ -38,14 +38,11 @@ docker compose up -d                    # Postgres + Redis + MinIO (dev only)
 ## Run
 
 ```bash
-pnpm dev                                # web → http://localhost:3000
-
-uv run --directory apps/processing uvicorn classor_processing.main:app \
-  --app-dir src --reload --port 8001    # processing → http://localhost:8001/healthz
+pnpm dev        # one command: docker services + web (:3000) + processing (:8001)
 ```
 
-Both apps validate their environment at boot and refuse to start if it is invalid — copy the
-`.env.example` files and keep them in sync with `compose.yaml`.
+`pnpm dev` copies `.env.example` → `.env` automatically if missing. Both apps validate their
+environment at boot and refuse to start if it is invalid. Web-only: `pnpm dev:web`.
 
 ## Test & quality gates
 

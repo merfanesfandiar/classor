@@ -6,7 +6,7 @@
     "node": ">=24"
   },
   "scripts": {
-    "dev": "pnpm --filter @classor/web dev",
+    "dev": "bash scripts/dev.sh",
     "build": "pnpm --filter @classor/web build",
     "lint": "pnpm --filter @classor/web lint",
     "typecheck": "pnpm --filter @classor/web typecheck",
@@ -19,9 +19,13 @@
     "py:typecheck": "uv run --directory apps/processing mypy src",
     "py:test": "uv run --directory apps/processing pytest",
     "py:check": "pnpm py:lint && pnpm py:typecheck && pnpm py:test",
-    "check:all": "pnpm check && pnpm py:check"
+    "check:all": "pnpm check && pnpm py:check",
+    "prepare": "husky",
+    "dev:web": "pnpm --filter @classor/web dev"
   },
   "devDependencies": {
+    "husky": "^9.1.7",
+    "lint-staged": "^17.6.2",
     "prettier": "3.8.4"
   }
 }
