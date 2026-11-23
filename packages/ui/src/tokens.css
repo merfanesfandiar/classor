@@ -1,0 +1,150 @@
+/*
+ * Ravi design tokens — the single source of truth is DESIGN.md.
+ * Every value here maps 1:1 to a token defined there; change DESIGN.md first.
+ * All color pairs are verified against WCAG AA (see DESIGN.md §2).
+ */
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+:root {
+  /* Light — "warm paper" */
+  --background: #faf7f2;
+  --surface: #fffdf9;
+  --surface-2: #f1ece2;
+  --border: #e4ded2;
+  --border-strong: #978e7d;
+  --fg: #26221a;
+  --fg-secondary: #5f584a;
+  --fg-muted: #6e6657;
+  --accent: #8a5800;
+  --accent-fill: #a16207;
+  --on-accent: #ffffff;
+  --accent-soft: #f5e8cc;
+  --info: #2f5fa8;
+  --info-soft: #e3ebf7;
+  --success: #2e6b34;
+  --success-soft: #e2f0e2;
+  --warning: #7a5a00;
+  --warning-soft: #fbf0d2;
+  --danger: #b3372b;
+  --danger-fill: #b3372b;
+  --on-danger: #ffffff;
+  --danger-soft: #f9e4e0;
+  --focus: #2f5fa8;
+
+  --shadow-1: 0 1px 2px rgb(38 34 26 / 0.06);
+  --shadow-2: 0 2px 8px -2px rgb(38 34 26 / 0.1);
+  --shadow-3: 0 8px 24px -8px rgb(38 34 26 / 0.16);
+}
+
+.dark {
+  /* Dark — "warm ink", never pure black */
+  --background: #171411;
+  --surface: #201c17;
+  --surface-2: #2a251e;
+  --border: #3a342b;
+  --border-strong: #6e6557;
+  --fg: #efe9de;
+  --fg-secondary: #b0a795;
+  --fg-muted: #99907f;
+  --accent: #e9b44c;
+  --accent-fill: #e9b44c;
+  --on-accent: #241a05;
+  --accent-soft: #3a2e14;
+  --info: #93b7e8;
+  --info-soft: #1e2a3d;
+  --success: #8cc98c;
+  --success-soft: #1e3020;
+  --warning: #e3b341;
+  --warning-soft: #382c10;
+  --danger: #ef8a78;
+  --danger-fill: #ef8a78;
+  --on-danger: #2b100b;
+  --danger-soft: #3d211c;
+  --focus: #93b7e8;
+
+  --shadow-1: 0 1px 2px rgb(0 0 0 / 0.35);
+  --shadow-2: 0 2px 8px -2px rgb(0 0 0 / 0.45);
+  --shadow-3: 0 8px 24px -8px rgb(0 0 0 / 0.55);
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-surface: var(--surface);
+  --color-surface-2: var(--surface-2);
+  --color-border: var(--border);
+  --color-border-strong: var(--border-strong);
+  --color-fg: var(--fg);
+  --color-fg-secondary: var(--fg-secondary);
+  --color-fg-muted: var(--fg-muted);
+  --color-accent: var(--accent);
+  --color-accent-fill: var(--accent-fill);
+  --color-on-accent: var(--on-accent);
+  --color-accent-soft: var(--accent-soft);
+  --color-info: var(--info);
+  --color-info-soft: var(--info-soft);
+  --color-success: var(--success);
+  --color-success-soft: var(--success-soft);
+  --color-warning: var(--warning);
+  --color-warning-soft: var(--warning-soft);
+  --color-danger: var(--danger);
+  --color-danger-fill: var(--danger-fill);
+  --color-on-danger: var(--on-danger);
+  --color-danger-soft: var(--danger-soft);
+  --color-focus: var(--focus);
+
+  --shadow-1: var(--shadow-1);
+  --shadow-2: var(--shadow-2);
+  --shadow-3: var(--shadow-3);
+}
+
+@theme {
+  /* Fonts are self-hosted (added with the design implementation phase).
+     Until the woff2 files ship, stacks fall back to system fonts. */
+  --font-sans: "Inter", "Vazirmatn", ui-sans-serif, system-ui, sans-serif;
+  --font-display: "Estedad", "Inter", "Vazirmatn", ui-sans-serif, sans-serif;
+  --font-reading: "Vazirmatn", "Inter", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", "Vazirmatn", ui-monospace, monospace;
+
+  /* Type scale (DESIGN.md §3). Persian line heights are deliberately tall. */
+  --text-xs: 0.75rem;
+  --text-xs--line-height: 1.6;
+  --text-sm: 0.8125rem;
+  --text-sm--line-height: 1.7;
+  --text-base: 1rem;
+  --text-base--line-height: 1.8;
+  --text-md: 1.125rem;
+  --text-md--line-height: 1.8;
+  --text-lg: 1.25rem;
+  --text-lg--line-height: 1.7;
+  --text-xl: 1.5rem;
+  --text-xl--line-height: 1.6;
+  --text-2xl: 1.875rem;
+  --text-2xl--line-height: 1.5;
+  --text-3xl: 2.375rem;
+  --text-3xl--line-height: 1.35;
+
+  --radius-sm: 0.375rem;
+  --radius-md: 0.625rem;
+  --radius-lg: 0.875rem;
+  --radius-xl: 1.25rem;
+
+  --ease-standard: cubic-bezier(0.2, 0, 0, 1);
+  --ease-entrance: cubic-bezier(0, 0, 0.2, 1);
+  --ease-exit: cubic-bezier(0.4, 0, 1, 1);
+}
+
+:root {
+  /* Motion durations — referenced as var(--duration-*) (DESIGN.md §6). */
+  --duration-fast: 120ms;
+  --duration-base: 200ms;
+  --duration-slow: 320ms;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --duration-fast: 0ms;
+    --duration-base: 0ms;
+    --duration-slow: 0ms;
+  }
+}

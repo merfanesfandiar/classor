@@ -1,0 +1,11 @@
+packages:
+  - apps/web
+  - packages/*
+
+# pnpm blocks dependency lifecycle scripts by default. Allowlist only the
+# packages that genuinely need native builds; review any new entry.
+onlyBuiltDependencies:
+  - esbuild
+  - sharp
+  - unrs-resolver
+  - "@tailwindcss/oxide"

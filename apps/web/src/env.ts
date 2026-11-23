@@ -1,0 +1,37 @@
+import { z } from "zod";
+
+const envSchema = z.object({
+  NODE_ENV: z
+    .enum(["development", "test", "production"])
+    .default("development"),
+  APP_URL: z.url().default("http://localhost:3000"),
+  DATABASE_URL: z.url(),
+  REDIS_URL: z.url(),
+  S3_ENDPOINT: z.url(),
+  S3_REGION: z.string().min(1).default("us-east-1"),
+  S3_BUCKET: z.string().min(1),
+  S3_ACCESS_KEY: z.string().min(1),
+  S3_SECRET_KEY: z.string().min(1),
+  PROCESSING_INTERNAL_URL: z.url(),
+  PROCESSING_INTERNAL_TOKEN: z.string().min(32),
+});
+
+export type Env = z.infer<typeof envSchema>;
+
+export function parseEnv(raw: Record<string, string | undefined>): Env {
+  const result = envSchema.safeParse(raw);
+  if (!result.success) {
+    throw new Error(
+      `Invalid environment configuration:\n${z.prettifyError(result.error)}`,
+    );
+  }
+  return result.data;
+}
+
+let cached: Env | null = null;
+
+/** Validated once, at boot. The app refuses to start on invalid config. */
+export function getEnv(): Env {
+  cached ??= parseEnv(process.env);
+  return cached;
+}

@@ -1,0 +1,71 @@
+# Local development services only. The web app and processing service run on
+# the host (pnpm dev / uv run uvicorn). Production deployment topology is
+# defined in docs/architecture.md and will get its own compose/manifests.
+#
+# Credentials below are throwaway dev-only values, bound to 127.0.0.1.
+# Never reuse them anywhere real.
+
+name: ravi-dev
+
+services:
+  postgres:
+    image: postgres:18-alpine
+    environment:
+      POSTGRES_USER: ravi
+      POSTGRES_PASSWORD: ravi_dev_only
+      POSTGRES_DB: ravi
+    ports:
+      - "127.0.0.1:5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ravi -d ravi"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  redis:
+    image: redis:8-alpine
+    ports:
+      - "127.0.0.1:6379:6379"
+    volumes:
+      - redisdata:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  minio:
+    # Pin to a specific RELEASE tag before production; latest is dev-only.
+    image: minio/minio:latest
+    command: server /data --console-address ":9001"
+    environment:
+      MINIO_ROOT_USER: ravi_dev_only
+      MINIO_ROOT_PASSWORD: ravi_dev_only_secret
+    ports:
+      - "127.0.0.1:9000:9000"
+      - "127.0.0.1:9001:9001"
+    volumes:
+      - miniodata:/data
+    healthcheck:
+      test: ["CMD", "mc", "ready", "local"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  minio-init:
+    image: minio/mc:latest
+    depends_on:
+      minio:
+        condition: service_healthy
+    entrypoint: >
+      /bin/sh -c "
+      mc alias set local http://minio:9000 ravi_dev_only ravi_dev_only_secret &&
+      mc mb --ignore-existing local/ravi-uploads
+      "
+
+volumes:
+  pgdata:
+  redisdata:
+  miniodata:

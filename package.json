@@ -1,0 +1,27 @@
+{
+  "name": "ravi",
+  "private": true,
+  "packageManager": "pnpm@12.21.0",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "dev": "pnpm --filter @ravi/web dev",
+    "build": "pnpm --filter @ravi/web build",
+    "lint": "pnpm --filter @ravi/web lint",
+    "typecheck": "pnpm --filter @ravi/web typecheck",
+    "test": "pnpm --filter @ravi/web test",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "check": "pnpm lint && pnpm typecheck && pnpm test",
+    "py:lint": "uv run --directory apps/processing ruff check . && uv run --directory apps/processing ruff format --check .",
+    "py:format": "uv run --directory apps/processing ruff format . && uv run --directory apps/processing ruff check --fix .",
+    "py:typecheck": "uv run --directory apps/processing mypy src",
+    "py:test": "uv run --directory apps/processing pytest",
+    "py:check": "pnpm py:lint && pnpm py:typecheck && pnpm py:test",
+    "check:all": "pnpm check && pnpm py:check"
+  },
+  "devDependencies": {
+    "prettier": "3.8.4"
+  }
+}
