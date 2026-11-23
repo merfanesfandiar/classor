@@ -5,26 +5,7 @@ const config: NextConfig = {
   poweredByHeader: false,
   // The root AGENTS.md is the single source of truth; Next's generated one would compete with it.
   agentRules: false,
-  async headers() {
-    return [
-      {
-        source: "/:path*",
-        headers: [
-          { key: "X-Content-Type-Options", value: "nosniff" },
-          { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
-          { key: "X-Frame-Options", value: "DENY" },
-          // Recording is a core feature; camera/microphone stay same-origin only.
-          {
-            key: "Permissions-Policy",
-            value: "camera=(self), microphone=(self), geolocation=()",
-          },
-        ],
-      },
-    ];
-  },
+  // Security headers (incl. nonce CSP) live in src/middleware.ts — one place, every response.
 };
-
-// A strict nonce-based Content-Security-Policy ships with the auth phase,
-// when inline-script usage is known (see AGENTS.md security rules).
 
 export default config;
