@@ -1,7 +1,7 @@
 import pytest
 from fastapi.testclient import TestClient
 
-from ravi_processing.main import create_app
+from classor_processing.main import create_app
 
 
 @pytest.mark.usefixtures("valid_env")

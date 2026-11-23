@@ -1,26 +1,17 @@
-# Architecture — Ravi (راوی)
+# Architecture — Classor (کلاسور)
 
 Status: **Accepted for Phase 0 (foundations).** No product feature is implemented yet.
 This document is the reasoning record; day-to-day rules live in `AGENTS.md`, visual rules in `DESIGN.md`.
 
 ---
 
-## 1. Product name (working title)
+## 1. Product name (decided)
 
-**Proposal: «راوی» (Rāvi)** — "the narrator". The lecture is spoken once; راوی retells it as clean,
-structured notes. Short (four letters in Persian), memorable, verb-adjacent, works as a verb in
-marketing copy («کلاس رو ضبط کن، راوی می‌نویسه»), and has no obvious collision with a study product.
-
-Alternatives considered:
-
-| Name     | Meaning             | Why not first choice                        |
-| -------- | ------------------- | ------------------------------------------- |
-| نبشته    | "the written thing" | Elegant but passive; harder to say casually |
-| درس‌نوشت | "lecture-notes"     | Descriptive but long and generic            |
-| چکیده    | "summary"           | Boxes us into summaries; we do full notes   |
-
-The repository folder stays `Classor` for now; package scope is `@ravi/*`. Renaming the scope later
-is a mechanical change. **Final naming needs your approval + trademark/domain check** (Open Questions).
+**«کلاسور» (Classor)** — decided by the product owner. A کلاسور is the ring binder every Iranian
+student keeps their جزوه‌ها in: the product is exactly that binder, rebuilt — lectures go in as
+audio, clean structured notes come out. Familiar, concrete, short, and owned by the audience.
+Package scope: `@classor/*`; Python package: `classor_processing`. Domain/trademark check still
+recommended before public launch.
 
 ## 2. What we are building
 
@@ -252,18 +243,17 @@ the adapter interface makes that placement decision reversible.
 
 ## 13. Open Questions (need your input before Phase 1)
 
-1. **Name:** approve «راوی» (or pick an alternative)? Domain/trademark check needed.
-2. **Auth at launch:** email+password, phone+SMS OTP (which Iranian SMS provider?), or both?
-   This changes the Phase 1 auth schema and UX.
-3. **AI compute budget:** is a GPU server in Iran (rent/buy) on the table, or API-only at first?
+1. **Auth at launch:** email+password ships first (Phase 1); phone+SMS OTP (which Iranian SMS
+   provider?) follows through the `SmsProvider` interface. Provider choice still open.
+2. **AI compute budget:** is a GPU server in Iran (rent/buy) on the table, or API-only at first?
    Dominates the STT/LLM research task and cost model.
-4. **Lecture limits:** max length (60/90/120 min?) and max upload size — drives chunking, quotas,
+3. **Lecture limits:** max length (60/90/120 min?) and max upload size — drives chunking, quotas,
    and pricing tiers.
-5. **Payments:** which gateway (ZarinPal / IDPay / NextPay / bank-direct)? And launch pricing tiers?
-6. **Hosting:** which Iranian provider for the VPS + domain? Any existing accounts?
-7. **CI:** self-hosted GitLab CE / Gitea Actions inside Iran, or GitHub with self-hosted runners?
-   (Repo currently has no remote.)
-8. **Offline ambition:** is offline _reading_ of notes a launch requirement, or is installable
+4. **Payments:** which gateway (ZarinPal / IDPay / NextPay / bank-direct)? And launch pricing tiers?
+5. **Hosting:** which Iranian provider for the VPS + domain? Any existing accounts?
+6. **CI hosting:** the workflow file is GitHub Actions format; decide GitHub vs self-hosted
+   GitLab CE / Gitea Actions inside Iran. (Repo currently has no remote.)
+7. **Offline ambition:** is offline _reading_ of notes a launch requirement, or is installable
    PWA + resumable upload enough for v1?
-9. **Team:** how many engineers will touch this repo, and is there a review process? Affects how
+8. **Team:** how many engineers will touch this repo, and is there a review process? Affects how
    strict we make branch protection and the DoD.

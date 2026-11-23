@@ -1,7 +1,7 @@
 import pytest
 from pydantic import ValidationError
 
-from ravi_processing.config import Settings
+from classor_processing.config import Settings
 from tests.conftest import VALID_ENV
 
 
@@ -11,7 +11,7 @@ def _settings_kwargs() -> dict[str, str]:
 
 def test_valid_configuration_parses() -> None:
     settings = Settings(_env_file=None, **_settings_kwargs())
-    assert settings.s3_bucket == "ravi-uploads"
+    assert settings.s3_bucket == "classor-uploads"
 
 
 def test_missing_required_variable_is_rejected() -> None:

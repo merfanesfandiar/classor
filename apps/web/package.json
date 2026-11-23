@@ -1,5 +1,5 @@
 {
-  "name": "@ravi/web",
+  "name": "@classor/web",
   "version": "0.0.0",
   "private": true,
   "type": "module",
@@ -13,7 +13,7 @@
     "test:watch": "vitest"
   },
   "dependencies": {
-    "@ravi/ui": "workspace:*",
+    "@classor/ui": "workspace:*",
     "next": "^16.4.6",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
@@ -21,7 +21,7 @@
   },
   "devDependencies": {
     "@next/eslint-plugin-next": "^16.4.6",
-    "@ravi/tsconfig": "workspace:*",
+    "@classor/tsconfig": "workspace:*",
     "@tailwindcss/postcss": "^4.3.5",
     "@types/node": "^26.6.6",
     "@types/react": "^19.3.0",

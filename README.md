@@ -1,8 +1,8 @@
-# راوی (Ravi)
+# کلاسور (Classor)
 
 **جزوه‌های تمیز، از دلِ کلاس.**
 
-Ravi is a Persian-first (RTL) progressive web app for Iranian university students: record a full
+Classor is a Persian-first (RTL) progressive web app for Iranian university students: record a full
 lecture on your phone, upload it after class, and get clean, richly structured study notes —
 headings, formulas, diagrams, and merged whiteboard photos. Built to run entirely on servers
 inside Iran, with no foreign runtime dependencies.
@@ -40,7 +40,7 @@ docker compose up -d                    # Postgres + Redis + MinIO (dev only)
 ```bash
 pnpm dev                                # web → http://localhost:3000
 
-uv run --directory apps/processing uvicorn ravi_processing.main:app \
+uv run --directory apps/processing uvicorn classor_processing.main:app \
   --app-dir src --reload --port 8001    # processing → http://localhost:8001/healthz
 ```
 

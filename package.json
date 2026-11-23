@@ -1,16 +1,16 @@
 {
-  "name": "ravi",
+  "name": "classor",
   "private": true,
   "packageManager": "pnpm@12.21.0",
   "engines": {
     "node": ">=24"
   },
   "scripts": {
-    "dev": "pnpm --filter @ravi/web dev",
-    "build": "pnpm --filter @ravi/web build",
-    "lint": "pnpm --filter @ravi/web lint",
-    "typecheck": "pnpm --filter @ravi/web typecheck",
-    "test": "pnpm --filter @ravi/web test",
+    "dev": "pnpm --filter @classor/web dev",
+    "build": "pnpm --filter @classor/web build",
+    "lint": "pnpm --filter @classor/web lint",
+    "typecheck": "pnpm --filter @classor/web typecheck",
+    "test": "pnpm --filter @classor/web test",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "check": "pnpm lint && pnpm typecheck && pnpm test",

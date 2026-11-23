@@ -2,12 +2,12 @@ import { describe, expect, it } from "vitest";
 import { parseEnv } from "./env";
 
 const validRaw = {
-  DATABASE_URL: "postgresql://ravi:ravi_dev_only@localhost:5432/ravi",
+  DATABASE_URL: "postgresql://classor:classor_dev_only@localhost:5432/classor",
   REDIS_URL: "redis://localhost:6379",
   S3_ENDPOINT: "http://localhost:9000",
-  S3_BUCKET: "ravi-uploads",
-  S3_ACCESS_KEY: "ravi_dev_only",
-  S3_SECRET_KEY: "ravi_dev_only_secret",
+  S3_BUCKET: "classor-uploads",
+  S3_ACCESS_KEY: "classor_dev_only",
+  S3_SECRET_KEY: "classor_dev_only_secret",
   PROCESSING_INTERNAL_URL: "http://localhost:8001",
   PROCESSING_INTERNAL_TOKEN: "dev-only-internal-token-change-me-0123456789",
 };
@@ -17,7 +17,7 @@ describe("parseEnv", () => {
     const env = parseEnv(validRaw);
     expect(env.NODE_ENV).toBe("development");
     expect(env.APP_URL).toBe("http://localhost:3000");
-    expect(env.S3_BUCKET).toBe("ravi-uploads");
+    expect(env.S3_BUCKET).toBe("classor-uploads");
   });
 
   it("refuses a configuration with a missing required variable", () => {

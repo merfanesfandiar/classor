@@ -3,7 +3,7 @@ import type { ReactNode } from "react";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "راوی",
+  title: "کلاسور",
   description: "جزوه‌های تمیز و ساخت‌یافته، از دلِ کلاس درس.",
 };
 

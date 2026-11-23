@@ -9,7 +9,7 @@ from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
 
-from ravi_processing.config import get_settings
+from classor_processing.config import get_settings
 
 
 @asynccontextmanager
@@ -20,7 +20,7 @@ async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
 
 def create_app() -> FastAPI:
     app = FastAPI(
-        title="Ravi Processing",
+        title="Classor Processing",
         lifespan=lifespan,
         docs_url=None,
         redoc_url=None,

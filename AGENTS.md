@@ -8,7 +8,7 @@ If this file and another document disagree, this file wins for _how we work_; ra
 
 ## 1. Product summary
 
-**Ravi (راوی)** — a Persian-first (RTL) progressive web app for Iranian university students.
+**Classor (کلاسور)** — a Persian-first (RTL) progressive web app for Iranian university students.
 A student records a full lecture on their phone, uploads it **after** the lecture (no live
 streaming), and the system transcribes it into clean, richly structured study notes (headings,
 formulas, diagrams, explanations, interactive elements). Whiteboard photos merge into the notes.
@@ -65,7 +65,7 @@ Full reasoning and alternatives: `docs/architecture.md`.
 │   │   ├── src/env.ts         # Boot-time env validation (Zod)
 │   │   └── src/instrumentation.ts # Runs env validation at server boot
 │   └── processing/            # FastAPI internal service; future Celery workers & AI adapters
-│       ├── src/ravi_processing/   # Service code (config, main; adapters/ pipelines later)
+│       ├── src/classor_processing/   # Service code (config, main; adapters/ pipelines later)
 │       └── tests/             # pytest suite
 └── packages/
     ├── ui/                    # Design tokens now (tokens.css); component layer in Phase 1
@@ -89,7 +89,7 @@ docker compose up -d                  # Postgres, Redis, MinIO
 
 # Run
 pnpm dev                              # web on http://localhost:3000
-uv run --directory apps/processing uvicorn ravi_processing.main:app \
+uv run --directory apps/processing uvicorn classor_processing.main:app \
   --app-dir src --reload --port 8001  # processing on http://localhost:8001
 
 # Quality gates (run before every commit)

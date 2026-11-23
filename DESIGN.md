@@ -1,4 +1,4 @@
-# DESIGN.md — Ravi design system
+# DESIGN.md — Classor design system
 
 Source of truth for everything visual. Tokens are implemented in `packages/ui/src/tokens.css`
 (Tailwind v4 `@theme`); this document defines them. **Change this file first, then the tokens.**
@@ -143,7 +143,7 @@ Dedicated style for the notes view (`font-reading`):
 - Formulas: display blocks, LTR-isolated, `1.15em`, scrollable on overflow — never shrink to fit.
 - Whiteboard inserts: full-measure figures with hairline border and Persian caption (`text-sm`).
 - AI-added elaborations: visually distinct callout (soft accent background + «توضیح افزوده» label)
-  so students always know what the professor said vs. what Ravi added.
+  so students always know what the professor said vs. what Classor added.
 - No justified text (Persian justification creates ugly gaps); `text-align: start`.
 
 ## 4. Layout & spacing
