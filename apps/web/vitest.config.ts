@@ -15,6 +15,8 @@ function loadDotEnv(): void {
 }
 
 loadDotEnv();
+// Keep test output readable; request logs are exercised, not needed on stdout.
+process.env.LOG_LEVEL ??= "silent";
 
 export default defineConfig({
   resolve: {

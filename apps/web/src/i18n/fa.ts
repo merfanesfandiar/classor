@@ -15,6 +15,7 @@ export const fa = {
     close: "بستن",
     back: "بازگشت",
     soon: "به‌زودی",
+    skipToContent: "رفتن به محتوای اصلی",
   },
   errors: {
     internal: "مشکلی از سمت ما پیش آمد. کمی بعد دوباره تلاش کن.",
@@ -62,6 +63,12 @@ export const fa = {
     passwordTooCommon: "این رمز عبور خیلی رایج است؛ رمز دیگری انتخاب کن.",
     passwordAllDigits: "رمز عبور نباید فقط عدد باشد.",
     emailInvalid: "ایمیل معتبر نیست.",
+  },
+  theme: {
+    label: "پوسته",
+    system: "هماهنگ با دستگاه",
+    light: "روشن",
+    dark: "تاریک",
   },
   dashboard: {
     title: "داشبورد",

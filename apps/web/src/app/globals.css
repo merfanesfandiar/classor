@@ -1,2 +1,19 @@
 @import "tailwindcss";
 @import "@classor/ui/tokens.css";
+@import "./fonts.css";
+
+/* Components live in the workspace UI package; Tailwind must scan them. */
+@source "../../../../packages/ui/src";
+
+html {
+  scrollbar-gutter: stable;
+}
+
+body {
+  min-height: 100dvh;
+}
+
+/* Persian script is cursive — letter-spacing utilities must never apply to it. */
+:lang(fa) {
+  letter-spacing: 0 !important;
+}
