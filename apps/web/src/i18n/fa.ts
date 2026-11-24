@@ -62,6 +62,7 @@ export const fa = {
     passwordTooLong: "رمز عبور باید حداکثر ۱۲۸ نویسه باشد.",
     passwordTooCommon: "این رمز عبور خیلی رایج است؛ رمز دیگری انتخاب کن.",
     passwordAllDigits: "رمز عبور نباید فقط عدد باشد.",
+    passwordHint: "حداقل ۸ نویسه؛ یک عبارت به‌یادماندنی انتخاب کن.",
     emailInvalid: "ایمیل معتبر نیست.",
   },
   theme: {
@@ -79,6 +80,7 @@ export const fa = {
     classes: "کلاس‌ها",
     account: "حساب",
     home: "خانه",
+    comingSoon: "بارگذاری و تبدیل ضبط به جزوه در فاز بعد ساخته می‌شود.",
   },
   landing: {
     heroTitle: "کلاس را ضبط کن، جزوه‌اش با ما.",
@@ -93,6 +95,14 @@ export const fa = {
     step3: "جزوه بگیر",
     step3Body: "جزوهٔ تمیز و ساخت‌یافته تحویل بگیر.",
     honestNote: "کلاسور در حال ساخت است؛ این نسخهٔ پایهٔ محصول است.",
+    stepsLabel: "چطور کار می‌کند",
+    sampleCourse: "ریاضی ۱ — جلسهٔ سوم",
+    sampleTitle: "مشتق چیست؟",
+    sampleBodyStart: "استاد گفت مشتق یعنی آهنگ تغییر لحظه‌ای؛ به انگلیسی",
+    sampleBodyEnd: "و با حد تعریف می‌شود:",
+    sampleElaborationLabel: "توضیح افزوده",
+    sampleElaboration:
+      "اگر نمودار موقعیت را داشته باشی، مشتق همان شیب خط مماس در هر نقطه است.",
   },
   design: {
     title: "پیش‌نمایش طراحی",

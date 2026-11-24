@@ -3,6 +3,7 @@ export {
   Button,
   IconButton,
   Spinner,
+  buttonClass,
   type ButtonProps,
   type IconButtonProps,
 } from "./button";

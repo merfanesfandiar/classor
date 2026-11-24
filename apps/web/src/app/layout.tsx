@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import type { ReactNode } from "react";
 import { headers } from "next/headers";
+import { ToastProvider } from "@classor/ui";
 import { fa } from "@/i18n/fa";
 import { THEME_BOOT_SCRIPT } from "@/lib/theme";
 import "./globals.css";
@@ -34,7 +35,6 @@ export default async function RootLayout({
   return (
     <html lang="fa" dir="rtl" suppressHydrationWarning>
       <head>
-        {/* Critical fonts preload before first paint; subsets keep this cheap. */}
         <link
           rel="preload"
           href="/fonts/vazirmatn-arabic-wght-normal.woff2"
@@ -55,13 +55,15 @@ export default async function RootLayout({
         />
       </head>
       <body className="bg-background font-sans text-fg antialiased">
-        <a
-          href="#main"
-          className="sr-only focus:not-sr-only focus:absolute focus:top-2 focus:start-2 focus:z-50 focus:rounded-md focus:bg-surface focus:px-4 focus:py-2 focus:text-fg focus:outline-2 focus:outline-focus"
-        >
-          {fa.common.skipToContent}
-        </a>
-        {children}
+        <ToastProvider closeLabel={fa.common.close}>
+          <a
+            href="#main"
+            className="sr-only focus:not-sr-only focus:absolute focus:top-2 focus:start-2 focus:z-50 focus:rounded-md focus:bg-surface focus:px-4 focus:py-2 focus:text-fg focus:outline-2 focus:outline-focus"
+          >
+            {fa.common.skipToContent}
+          </a>
+          {children}
+        </ToastProvider>
       </body>
     </html>
   );

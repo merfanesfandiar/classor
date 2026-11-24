@@ -52,6 +52,12 @@ export async function authenticateRequest(
 ): Promise<AuthenticatedContext | null> {
   const token = readSessionToken(request);
   if (!token) return null;
+  return authenticateToken(token);
+}
+
+export async function authenticateToken(
+  token: string,
+): Promise<AuthenticatedContext | null> {
   const session = await findSessionByTokenHash(hashToken(token));
   if (!session) return null;
 
