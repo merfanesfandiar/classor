@@ -4,6 +4,7 @@ import { headers } from "next/headers";
 import { ToastProvider } from "@classor/ui";
 import { fa } from "@/i18n/fa";
 import { THEME_BOOT_SCRIPT } from "@/lib/theme";
+import { ServiceWorkerRegistrar } from "@/components/service-worker-registrar";
 import "./globals.css";
 
 export const metadata: Metadata = {
@@ -49,6 +50,7 @@ export default async function RootLayout({
           type="font/woff2"
           crossOrigin="anonymous"
         />
+        <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" />
         <script
           nonce={nonce}
           dangerouslySetInnerHTML={{ __html: THEME_BOOT_SCRIPT }}
@@ -56,6 +58,7 @@ export default async function RootLayout({
       </head>
       <body className="bg-background font-sans text-fg antialiased">
         <ToastProvider closeLabel={fa.common.close}>
+          <ServiceWorkerRegistrar />
           <a
             href="#main"
             className="sr-only focus:not-sr-only focus:absolute focus:top-2 focus:start-2 focus:z-50 focus:rounded-md focus:bg-surface focus:px-4 focus:py-2 focus:text-fg focus:outline-2 focus:outline-focus"

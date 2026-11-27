@@ -7,6 +7,7 @@ import { fa } from "@/i18n/fa";
 import { authenticateToken } from "@/server/auth/session";
 import { SESSION_COOKIE } from "@/server/auth/session";
 import { AppShell } from "@/components/app-shell";
+import { InstallGuide } from "@/components/install-guide";
 
 export const metadata: Metadata = {
   title: `${fa.dashboard.title} — ${fa.brand.name}`,
@@ -52,6 +53,7 @@ export default async function DashboardPage(): Promise<React.JSX.Element> {
         body={fa.dashboard.emptyBody}
         action={uploadAction}
       />
+      <InstallGuide />
     </AppShell>
   );
 }

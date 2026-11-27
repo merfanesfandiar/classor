@@ -3,7 +3,14 @@ import nextPlugin from "@next/eslint-plugin-next";
 import reactHooks from "eslint-plugin-react-hooks";
 
 export default tseslint.config(
-  { ignores: ["**/.next/**", "**/node_modules/**", "**/next-env.d.ts", "**/dist/**"] },
+  {
+    ignores: [
+      "**/.next/**",
+      "**/node_modules/**",
+      "**/next-env.d.ts",
+      "**/dist/**",
+    ],
+  },
   {
     files: ["apps/web/src/**/*.{ts,tsx}"],
     extends: [...tseslint.configs.strictTypeChecked],

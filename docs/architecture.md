@@ -114,9 +114,40 @@ One PostgreSQL instance, two schemas, two roles (least privilege):
 - Migrations: drizzle-kit manages `app`, Alembic manages `processing`. Two tools, two schemas, no
   overlap — each service deploys its own migrations.
 
-Core entities (sketch, finalized in Phase 1): `users`, `sessions`, `courses`, `lectures`,
-`assets` (audio/photo objects), `jobs`, `transcripts`, `notes` (structured JSONB document),
-`plans`, `subscriptions`, `usage_events` (quota metering for billing).
+### Implemented now (Phase 1, web `app` schema)
+
+- `users`: `id` (uuid, PK), `email` (text, unique), `password_hash` (text), `created_at`,
+  `updated_at` (auto-updated).
+- `sessions`: `id` (uuid, PK), `user_id` (FK → users, cascade), `token_hash` (sha-256, unique),
+  `last_seen_at`, `expires_at` (absolute), `created_at`, `updated_at`. Indexes on `user_id` and
+  `expires_at`.
+- `password_reset_tokens`: `id`, `user_id` (FK, cascade), `token_hash` (unique), `expires_at`,
+  `used_at` (nullable), `created_at`, `updated_at`. Index on `user_id`.
+
+Ownership is enforced structurally: all user-owned access goes through `forUser(userId)` in
+`src/server/data/scope.ts`, which injects the owner predicate by construction. ESLint bans importing
+`src/server/db` outside `src/server/data`. Integration tests prove cross-user reads/deletes fail.
+
+### Future tables (design only — not implemented)
+
+Relationships and the ownership rule for each:
+
+- `courses` — owned by a user (or shared later); `user_id` FK. A user owns their courses.
+- `lecture_sessions` — `course_id` FK → courses, `user_id` FK → users. Owned via `user_id`.
+- `audio_files` — `lecture_session_id` FK; storage key + size + content type. Owned transitively
+  via the lecture's `user_id` (query must join through lecture_sessions).
+- `transcripts` — `lecture_session_id` FK, segments as JSONB. Owned transitively.
+- `notes` — `lecture_session_id` FK, structured document as JSONB. Owned transitively.
+- `note_assets` (whiteboard photos) — `note_id` FK, storage key. Owned transitively.
+- `flashcards`, `quizzes` — `note_id` FK, owned transitively.
+- `chat_threads`, `chat_messages` — `user_id` + optional `course_id`/`lecture_session_id`; messages
+  owned via thread ownership.
+- `subscriptions` — `user_id` FK, plan, status, period. Owned via `user_id`.
+- `usage_records` — `user_id`, metered event, quantity, timestamp. Owned via `user_id`.
+
+Rule: every new table with user-owned rows is reachable only through `forUser()` (or a documented
+transitive-ownership helper that joins through the lecture), and gets an ownership test in the same
+commit.
 
 ## 7. Monorepo layout
 
@@ -209,27 +240,38 @@ Rules:
 
 ## 10. Security architecture (summary — enforcement rules in AGENTS.md)
 
-- Session auth, Argon2id, HttpOnly/Secure/SameSite cookies, CSRF on state-changing requests,
-  rate limiting on auth/expensive endpoints (Redis).
-- Strict nonce-based CSP ships with the auth phase (inline-script usage must be known first);
-  baseline headers (nosniff, frame DENY, referrer policy, permissions policy) are already set.
-- Uploads: presigned, size-capped, content-sniffed, randomized keys, served from a **separate
-  origin** (MinIO subdomain) with `Content-Disposition`/nosniff — never inline from the app origin.
-- Central ownership enforcement: a single `scopedQueries(userId)` data-access layer in web; raw
-  table access outside it is banned by lint review rule. Every user-owned query carries
-  `WHERE user_id = $userId` by construction, not by memory.
-- Env validated at boot (implemented); secrets never in repo; least-privilege DB roles (§6).
+Implemented in Phase 1:
+
+- Session auth, Argon2id (19 MiB, 2 iterations, 1 lane), HttpOnly/Secure/SameSite=Lax cookies,
+  30-day absolute / 7-day idle expiry, rotation on login, single-use 30-minute hashed reset tokens.
+- CSRF via strict Origin/Referer check on every mutation (plus SameSite=Lax).
+- Redis-backed rate limiting + 10-failure/15-minute lockout on login/signup/reset; generic
+  errors to prevent enumeration; timing equalization on signup.
+- Strict nonce-based CSP via middleware, plus HSTS, X-Frame-Options, nosniff, referrer policy,
+  restrictive permissions policy. Dev-only relaxations (eval, ws:) never ship.
+- Structured logging (pino) with request IDs and redaction of cookies, authorization, passwords,
+  and tokens. User-facing errors are Persian; internals never leak.
+- Centralized error pipeline with stable error codes and one API error shape
+  (`{ error: { code, message, requestId, detail? } }`).
+- API versioning: `/api/v1/*` is the only surface; breaking changes go to `/api/v2`.
+- Env validated at boot (Zod, server + client); app refuses to start on invalid config.
+
+Planned for later phases (unchanged): presigned uploads from a separate origin, content-sniffed
+types, randomized keys; central ownership scoping (implemented now for users/sessions).
 
 ## 11. Testing strategy
 
-- **Unit (day one):** Vitest / pytest. Business logic testable without network/DB (adapters faked,
-  pure functions preferred). Env validation already covered in both apps.
-- **Integration:** against real Postgres/Redis/MinIO from `compose.yaml` (dedicated test DB,
-  truncated between tests). Ownership scoping, upload validation, and job state transitions get
-  integration tests as they land.
-- **E2E (plan):** Playwright, self-hosted browsers, RTL assertions (`dir`, logical layout), mobile
-  viewport first. Critical journeys: signup → upload → job completes → read notes. Runs in CI on
-  every PR once CI exists (Open Questions).
+Implemented in Phase 1:
+
+- **Unit (Vitest):** password policy, CSRF origin check, provider production-guards — no network/DB.
+- **Integration (Vitest, real Postgres + Redis from compose):** env validation, structural
+  ownership scoping, the full auth flow (signup/login/logout/reset) and attack paths — brute force
+  lockout, session fixation, CSRF, token reuse and expiry, idle/absolute session expiry,
+  anti-enumeration. A dedicated `classor_test` database is created and migrated by global setup;
+  data is truncated between tests; files run sequentially.
+- **Server foundations:** health endpoint connectivity, nonce CSP + HSTS + frame protections.
+- **UI:** type-check + lint; visual review via `/design` (dev only), light and dark, mobile + desktop.
+- **E2E (plan):** Playwright, self-hosted, RTL assertions, mobile viewport first — next phase.
 - **Quality evals:** the golden-lecture harness (§8) is a first-class test suite for AI output.
 
 ## 12. Deployment topology (production, later phase)
@@ -241,19 +283,48 @@ upload/asset subdomain. Backups: `pg_dump` + MinIO mirror to a second Iranian lo
 local models is a separate box (or an Iranian GPU provider) reached over the private network —
 the adapter interface makes that placement decision reversible.
 
+## 14. Upload strategy (recommended, not implemented)
+
+Lectures are minutes-to-hours long and phones are unreliable. The upload path is:
+
+1. Client requests an **upload intent** from the web app (`POST /api/v1/uploads`): auth, ownership,
+   quota check; creates the `lecture_sessions`/`audio_files` rows (`status: awaiting_upload`);
+   returns presigned S3 multipart URLs for the MinIO bucket on a separate origin.
+2. Client uploads **directly to MinIO** in chunks of 8–16 MiB using S3 multipart, with a local
+   checkpoint manifest (part number → ETag) persisted in IndexedDB. On failure, resume from the last
+   completed part; on success, send `complete` and the web app verifies objects (size, content-sniffed
+   type) before enqueueing the pipeline job.
+3. Concurrency of 3 parts, exponential backoff with jitter, and a Web Background Sync fallback for
+   when the tab is closed mid-upload (PWA). Server-side, the upload intent expires after 24 h and
+   stale parts are cleaned by a periodic job.
+
+Considered: the **tus** protocol (self-hosted tusd). It is a cleaner resumable abstraction, but it
+requires an extra stateful service and a custom storage bridge to MinIO; S3 multipart is native to
+our storage, needs no extra service, and is what most clients already speak. Revisit if part-level
+resume proves painful in practice.
+
 ## 13. Open Questions (need your input before Phase 1)
 
-1. **Auth at launch:** email+password ships first (Phase 1); phone+SMS OTP (which Iranian SMS
-   provider?) follows through the `SmsProvider` interface. Provider choice still open.
-2. **AI compute budget:** is a GPU server in Iran (rent/buy) on the table, or API-only at first?
+1. **AI compute budget:** is a GPU server in Iran (rent/buy) on the table, or API-only at first?
    Dominates the STT/LLM research task and cost model.
-3. **Lecture limits:** max length (60/90/120 min?) and max upload size — drives chunking, quotas,
+2. **Lecture limits:** max length (60/90/120 min?) and max upload size — drives chunking, quotas,
    and pricing tiers.
-4. **Payments:** which gateway (ZarinPal / IDPay / NextPay / bank-direct)? And launch pricing tiers?
-5. **Hosting:** which Iranian provider for the VPS + domain? Any existing accounts?
-6. **CI hosting:** the workflow file is GitHub Actions format; decide GitHub vs self-hosted
+3. **Payments:** which gateway (ZarinPal / IDPay / NextPay / bank-direct)? And launch pricing tiers?
+4. **Hosting:** which Iranian provider for the VPS + domain? Any existing accounts?
+5. **CI hosting:** the workflow file is GitHub Actions format; decide GitHub vs self-hosted
    GitLab CE / Gitea Actions inside Iran. (Repo currently has no remote.)
-7. **Offline ambition:** is offline _reading_ of notes a launch requirement, or is installable
+6. **Offline ambition:** is offline _reading_ of notes a launch requirement, or is installable
    PWA + resumable upload enough for v1?
-8. **Team:** how many engineers will touch this repo, and is there a review process? Affects how
+7. **Team:** how many engineers will touch this repo, and is there a review process? Affects how
    strict we make branch protection and the DoD.
+
+## 15. PWA (implemented, Phase 1)
+
+- Web app manifest at `/manifest.webmanifest` (RTL, Persian, standalone, maskable icon).
+- Hand-written service worker (`public/sw.js`) with an explicit policy: cache the app shell and
+  static assets; never cache `/api/*` or any response/request carrying credentials or Set-Cookie;
+  navigations are network-first with offline fallback to `/offline`.
+- Installability: Android `beforeinstallprompt` capture + button; iOS "Add to Home Screen" guide.
+- Icons are generated placeholders (binder monogram) — to be replaced by real branding; the
+  generator is `apps/web/scripts/generate-icons.mjs`.
+- Upload strategy: see §14. No upload implementation yet.
