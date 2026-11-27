@@ -8,6 +8,13 @@
       "when": 1795439638821,
       "tag": "0000_misty_sentry",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1795799937270,
+      "tag": "0001_wonderful_captain_cross",
+      "breakpoints": true
     }
   ]
 }

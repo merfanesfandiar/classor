@@ -23,7 +23,8 @@
     "prepare": "husky",
     "dev:web": "pnpm --filter @classor/web dev",
     "db:migrate": "pnpm --filter @classor/web db:migrate",
-    "db:seed": "pnpm --filter @classor/web db:seed"
+    "db:seed": "pnpm --filter @classor/web db:seed",
+    "start": "pnpm --filter @classor/web start"
   },
   "devDependencies": {
     "@next/eslint-plugin-next": "^16.4.6",
