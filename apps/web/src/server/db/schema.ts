@@ -202,6 +202,7 @@ export const glossaryTerms = appSchema.table(
 );
 
 export type User = typeof users.$inferSelect;
+export type Course = typeof courses.$inferSelect;
 export type Session = typeof sessions.$inferSelect;
 export type PasswordResetToken = typeof passwordResetTokens.$inferSelect;
 export type LectureSession = typeof lectureSessions.$inferSelect;

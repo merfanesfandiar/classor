@@ -81,6 +81,15 @@ def create_app() -> FastAPI:
             status=JobStatus.UPLOADED.value,
         )
 
+    @app.get("/internal/jobs/by-lecture/{lecture_session_id}")
+    async def get_job_by_lecture(
+        lecture_session_id: str,
+        x_internal_token: str = Header(..., alias="X-Internal-Token"),
+    ) -> dict[str, object]:
+        _check_token(x_internal_token)
+        # In production, query the DB for job + transcript by lecture_session_id
+        return {"job": None, "transcript": None}
+
     return app
 
 
