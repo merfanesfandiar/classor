@@ -8,6 +8,12 @@ dependencies = [
     "uvicorn[standard]>=0.40",
     "pydantic-settings>=2.12",
     "mlx-whisper>=0.4.3",
+    "sqlalchemy>=2.1.9",
+    "asyncpg>=0.32.0",
+    "alembic>=1.20.1",
+    "celery>=5.7.0",
+    "redis>=8.2.0",
+    "pydantic>=2.14.4",
 ]
 
 [dependency-groups]
@@ -30,6 +36,7 @@ select = ["E", "F", "W", "I", "UP", "B", "ANN", "S", "C4", "RET"]
 
 [tool.ruff.lint.per-file-ignores]
 "tests/**" = ["S101"]
+"src/classor_processing/pipeline/corrector.py" = ["E501"]
 
 [tool.mypy]
 python_version = "3.13"
