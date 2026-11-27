@@ -15,6 +15,7 @@ export const fa = {
     close: "بستن",
     back: "بازگشت",
     soon: "به‌زودی",
+    delete: "حذف",
     skipToContent: "رفتن به محتوای اصلی",
   },
   errors: {
@@ -101,6 +102,12 @@ export const fa = {
     title: "متن جلسه",
     raw: "خام",
     corrected: "تصحیح‌شده",
+  },
+  glossary: {
+    title: "واژه‌نامهٔ دوره",
+    canonical: "شکل درست",
+    misTranscriptions: "اشتباهات شناخته‌شده (با ویرگول جدا کن)",
+    add: "افزودن واژه",
   },
   dashboard: {
     title: "داشبورد",

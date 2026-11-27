@@ -1,0 +1,47 @@
+{
+  "language": "fa",
+  "segments": [
+    {
+      "start_ms": 0,
+      "end_ms": 4000,
+      "text": "در این جلسه مشتق را بررسی می‌کنیم. مشتق تابع f در نقطهٔ x برابر حد f of x plus h minus f of x بر h است.",
+      "confidence": 0.83
+    },
+    {
+      "start_ms": 4000,
+      "end_ms": 8000,
+      "text": "وقتی h به صفر میل می‌کند. به انگلیسی می‌گوییم derivative. نماد آن f prime of x است.",
+      "confidence": 0.8
+    },
+    {
+      "start_ms": 8000,
+      "end_ms": 12000,
+      "text": "قانون توان: مشتق x به توان n برابر n ضربدر x به توان n minus one است.",
+      "confidence": 0.86
+    },
+    {
+      "start_ms": 12000,
+      "end_ms": 16000,
+      "text": "قانون ضرب: مشتق f ضربدر g برابر f prime ضربدر g به علاوه f ضربدر g prime.",
+      "confidence": 0.84
+    },
+    {
+      "start_ms": 16000,
+      "end_ms": 20000,
+      "text": "قانون زنجیره: مشتق f of g of x برابر f prime of g of x ضربدر g prime of x.",
+      "confidence": 0.82
+    },
+    {
+      "start_ms": 20000,
+      "end_ms": 24000,
+      "text": "مشتق sin x برابر cos x و مشتق cos x برابر منفی sin x است.",
+      "confidence": 0.88
+    },
+    {
+      "start_ms": 24000,
+      "end_ms": 28000,
+      "text": "نقطهٔ بحرانی جایی است که مشتق صفر یا تعریف نشده باشد. برای یافتن ماکزیمم و مینیمم استفاده می‌شود.",
+      "confidence": 0.85
+    }
+  ]
+}

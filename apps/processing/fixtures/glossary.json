@@ -1,0 +1,20 @@
+{
+  "terms": [
+    {"canonical": "stack", "misTranscriptions": ["استک", "استاک"]},
+    {"canonical": "push", "misTranscriptions": ["پوش"]},
+    {"canonical": "pop", "misTranscriptions": ["پاپ"]},
+    {"canonical": "overflow", "misTranscriptions": ["اورفلو"]},
+    {"canonical": "underflow", "misTranscriptions": ["آندفلو"]},
+    {"canonical": "LIFO", "misTranscriptions": ["لیفو"]},
+    {"canonical": "O(1)", "misTranscriptions": ["O of one"]},
+    {"canonical": "derivative", "misTranscriptions": ["درایویتیو", "دریواتیو"]},
+    {"canonical": "Newton", "misTranscriptions": ["نیوتون"]},
+    {"canonical": "force", "misTranscriptions": ["فورس"]},
+    {"canonical": "energy", "misTranscriptions": ["انرژی"]},
+    {"canonical": "kinetic", "misTranscriptions": ["کینتیک"]},
+    {"canonical": "potential", "misTranscriptions": ["پتانسیل"]},
+    {"canonical": "cos", "misTranscriptions": ["کسینوس"]}
+  ]
+}
+EOF
+echo done
