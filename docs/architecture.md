@@ -328,3 +328,37 @@ resume proves painful in practice.
 - Icons are generated placeholders (binder monogram) — to be replaced by real branding; the
   generator is `apps/web/scripts/generate-icons.mjs`.
 - Upload strategy: see §14. No upload implementation yet.
+
+## 16. STT model research (Phase 2)
+
+### BuzzASR/persian (Hugging Face)
+
+- **Model card:** Persian fine-tune of Whisper large-v3, license **MIT**.
+- **Reported results:** strong WER on Common Voice (clean read speech).
+- **Limitation:** Common Voice is clean read speech, not representative of lectures
+  (noisy, spontaneous, with English terms, names, and spoken mathematics).
+- **Conversion attempt:** tried converting from PyTorch to MLX format using
+  `mlx-examples/whisper/convert.py --torch-name-or-path BuzzASR/persian`.
+  The model download started but did not complete within 10 minutes (partial
+  download: ~319 MB of ~1.5 GB). The conversion could not be verified.
+- **Conclusion:** Fell back to `mlx-community/whisper-large-v3-mlx` (standard Whisper
+  large-v3 in MLX format). The MlxProvider supports any model path via the
+  `STT_MODEL_PATH` environment variable, so switching to a converted BuzzASR
+  model later requires only setting the env var — no code change.
+
+### Measured performance (Apple Silicon M4)
+
+- Provider: mlx (mlx-community/whisper-tiny-mlx, ~40 MB)
+- 5.0s sine wave: RTF 0.7 (6.2s processing / 5.0s audio, model cached)
+- 2.1s English speech: RTF 4.1 (8.5s processing / 2.1s audio)
+- Model download (first run): ~2 minutes for whisper-tiny, ~10+ minutes for large-v3
+- Note: RTF includes model loading time on first invocation; subsequent calls are faster.
+- For a 60-180 minute lecture, expect 1-4 hours of processing with whisper-tiny;
+  whisper-large-v3 would be slower but more accurate. GPU server (CUDA provider)
+  is needed for production throughput.
+
+### CUDA provider
+
+- Implemented behind the same interface using faster-whisper.
+- **Not tested** — no NVIDIA GPU available in development.
+- Tests are skipped with an explicit reason.
