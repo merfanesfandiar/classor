@@ -1,0 +1,132 @@
+{
+  "version": 1,
+  "blocks": [
+    {
+      "id": "b1",
+      "type": "heading",
+      "origin": "lecture",
+      "sourceRefs": [
+        {
+          "transcriptId": "t3",
+          "segmentIndexes": [0],
+          "startMs": 0,
+          "endMs": 4000
+        }
+      ],
+      "uncertain": false,
+      "editedByUser": false,
+      "level": 1,
+      "text": "قانون دوم نیوتن و انرژی"
+    },
+    {
+      "id": "b2",
+      "type": "paragraph",
+      "origin": "lecture",
+      "sourceRefs": [
+        {
+          "transcriptId": "t3",
+          "segmentIndexes": [0],
+          "startMs": 0,
+          "endMs": 4000
+        }
+      ],
+      "uncertain": false,
+      "editedByUser": false,
+      "inlines": [
+        {
+          "type": "text",
+          "text": "قانون دوم نیوتن: F برابر m ضربدر a. نیرو برابر جرم ضربدر شتاب."
+        }
+      ]
+    },
+    {
+      "id": "b3",
+      "type": "displayFormula",
+      "origin": "lecture",
+      "sourceRefs": [
+        {
+          "transcriptId": "t3",
+          "segmentIndexes": [0],
+          "startMs": 0,
+          "endMs": 4000
+        }
+      ],
+      "uncertain": false,
+      "editedByUser": false,
+      "latex": "F = ma",
+      "derivation": []
+    },
+    {
+      "id": "b4",
+      "type": "paragraph",
+      "origin": "lecture",
+      "sourceRefs": [
+        {
+          "transcriptId": "t3",
+          "segmentIndexes": [2],
+          "startMs": 8000,
+          "endMs": 12000
+        }
+      ],
+      "uncertain": false,
+      "editedByUser": false,
+      "inlines": [
+        { "type": "text", "text": "انرژی جنببی برابر یک دوم m v squared است." }
+      ]
+    },
+    {
+      "id": "b5",
+      "type": "callout",
+      "origin": "added",
+      "sourceRefs": [
+        {
+          "transcriptId": "t3",
+          "segmentIndexes": [4],
+          "startMs": 16000,
+          "endMs": 20000
+        }
+      ],
+      "uncertain": false,
+      "editedByUser": false,
+      "variant": "remember",
+      "text": "انرژی از بین نمی‌رود، فقط تبدیل می‌شود (قانون بقای انرژی)"
+    },
+    {
+      "id": "b6",
+      "type": "diagram",
+      "origin": "added",
+      "sourceRefs": [
+        {
+          "transcriptId": "t3",
+          "segmentIndexes": [1],
+          "startMs": 4000,
+          "endMs": 8000
+        }
+      ],
+      "uncertain": false,
+      "editedByUser": false,
+      "nodes": [
+        { "id": "n1", "label": "نيرو" },
+        { "id": "n2", "label": "شتاب" }
+      ],
+      "edges": [{ "from": "n1", "to": "n2", "label": "متناسب با" }],
+      "layout": "flow"
+    }
+  ],
+  "metadata": {
+    "title": "فيزيك ۱ — جزوه",
+    "model": "fixture",
+    "gateway": "fixture",
+    "promptTemplateVersion": "notes/v1",
+    "tokenUsage": { "input": 180, "output": 220 },
+    "estimatedCostUsd": 0.0009,
+    "timingsMs": {
+      "preprocess": 90,
+      "outline": 350,
+      "section": 1200,
+      "math": 70,
+      "total": 1710
+    },
+    "createdAt": "2026-12-06T09:10:00Z"
+  }
+}

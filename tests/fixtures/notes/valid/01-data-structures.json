@@ -1,0 +1,211 @@
+{
+  "version": 1,
+  "blocks": [
+    {
+      "id": "b1",
+      "type": "heading",
+      "origin": "lecture",
+      "sourceRefs": [
+        {
+          "transcriptId": "t1",
+          "segmentIndexes": [0],
+          "startMs": 0,
+          "endMs": 4500
+        }
+      ],
+      "uncertain": false,
+      "editedByUser": false,
+      "level": 1,
+      "text": "پشته (Stack)"
+    },
+    {
+      "id": "b2",
+      "type": "paragraph",
+      "origin": "lecture",
+      "sourceRefs": [
+        {
+          "transcriptId": "t1",
+          "segmentIndexes": [0],
+          "startMs": 0,
+          "endMs": 4500
+        }
+      ],
+      "uncertain": false,
+      "editedByUser": false,
+      "inlines": [
+        { "type": "text", "text": "پشته یک ساختمان دادهٔ " },
+        { "type": "glossaryTerm", "term": "LIFO", "canonical": "LIFO" },
+        {
+          "type": "text",
+          "text": " است؛ آخرین عنصری که وارد می‌شود، اولین عنصری است که خارج می‌شود."
+        }
+      ]
+    },
+    {
+      "id": "b3",
+      "type": "paragraph",
+      "origin": "lecture",
+      "sourceRefs": [
+        {
+          "transcriptId": "t1",
+          "segmentIndexes": [1],
+          "startMs": 4500,
+          "endMs": 9000
+        }
+      ],
+      "uncertain": false,
+      "editedByUser": false,
+      "inlines": [
+        { "type": "text", "text": "به انگلیسی " },
+        { "type": "italic", "text": "stack" },
+        { "type": "text", "text": " می‌گوییم." }
+      ]
+    },
+    {
+      "id": "b4",
+      "type": "definition",
+      "origin": "added",
+      "sourceRefs": [
+        {
+          "transcriptId": "t1",
+          "segmentIndexes": [2],
+          "startMs": 9000,
+          "endMs": 13500
+        }
+      ],
+      "uncertain": false,
+      "editedByUser": false,
+      "term": "push",
+      "definition": "عنصر جدید را به انتهای پشته اضافه می‌کند."
+    },
+    {
+      "id": "b5",
+      "type": "definition",
+      "origin": "added",
+      "sourceRefs": [
+        {
+          "transcriptId": "t1",
+          "segmentIndexes": [2],
+          "startMs": 9000,
+          "endMs": 13500
+        }
+      ],
+      "uncertain": false,
+      "editedByUser": false,
+      "term": "pop",
+      "definition": "عنصر بالایی پشته را حذف و بازمی‌گرداند."
+    },
+    {
+      "id": "b6",
+      "type": "displayFormula",
+      "origin": "added",
+      "sourceRefs": [
+        {
+          "transcriptId": "t1",
+          "segmentIndexes": [3],
+          "startMs": 13500,
+          "endMs": 18000
+        }
+      ],
+      "uncertain": false,
+      "editedByUser": false,
+      "latex": "O(1)",
+      "derivation": ["push و pop هر دو عملگر ثابت‌زمانی است"]
+    },
+    {
+      "id": "b7",
+      "type": "callout",
+      "origin": "added",
+      "sourceRefs": [
+        {
+          "transcriptId": "t1",
+          "segmentIndexes": [6],
+          "startMs": 27000,
+          "endMs": 31500
+        }
+      ],
+      "uncertain": false,
+      "editedByUser": false,
+      "variant": "warning",
+      "text": "push در پشته پر خطای overflow و pop در پشته خالی خطای underflow می‌دهد."
+    },
+    {
+      "id": "b8",
+      "type": "list",
+      "origin": "lecture",
+      "sourceRefs": [
+        {
+          "transcriptId": "t1",
+          "segmentIndexes": [5, 7],
+          "startMs": 22500,
+          "endMs": 36000
+        }
+      ],
+      "uncertain": false,
+      "editedByUser": false,
+      "ordered": false,
+      "items": [
+        {
+          "id": "b8-1",
+          "type": "paragraph",
+          "origin": "lecture",
+          "sourceRefs": [
+            {
+              "transcriptId": "t1",
+              "segmentIndexes": [5],
+              "startMs": 22500,
+              "endMs": 27000
+            }
+          ],
+          "uncertain": false,
+          "editedByUser": false,
+          "inlines": [
+            { "type": "text", "text": "پیش‌ساختار ساده با آرایه و متغیر top" }
+          ]
+        },
+        {
+          "id": "b8-2",
+          "type": "paragraph",
+          "origin": "added",
+          "sourceRefs": [
+            {
+              "transcriptId": "t1",
+              "segmentIndexes": [7],
+              "startMs": 31500,
+              "endMs": 36000
+            }
+          ],
+          "uncertain": false,
+          "editedByUser": false,
+          "inlines": [
+            { "type": "text", "text": "کاربرد در توابع بازگشتی و undo" }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "b9",
+      "type": "divider",
+      "origin": "added",
+      "sourceRefs": [],
+      "uncertain": false,
+      "editedByUser": false
+    }
+  ],
+  "metadata": {
+    "title": "پشته (Stack) — جزوه",
+    "model": "fixture",
+    "gateway": "fixture",
+    "promptTemplateVersion": "notes/v1",
+    "tokenUsage": { "input": 240, "output": 310 },
+    "estimatedCostUsd": 0.0012,
+    "timingsMs": {
+      "preprocess": 120,
+      "outline": 450,
+      "section": 1800,
+      "math": 90,
+      "total": 2460
+    },
+    "createdAt": "2026-12-06T09:00:00Z"
+  }
+}

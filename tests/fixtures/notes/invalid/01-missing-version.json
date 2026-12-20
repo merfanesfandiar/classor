@@ -1,0 +1,24 @@
+{
+  "blocks": [
+    {
+      "id": "b1",
+      "type": "heading",
+      "origin": "lecture",
+      "sourceRefs": [],
+      "uncertain": false,
+      "editedByUser": false,
+      "level": 1,
+      "text": "عنوان"
+    }
+  ],
+  "metadata": {
+    "title": "غیرفعال",
+    "model": "fixture",
+    "gateway": "fixture",
+    "promptTemplateVersion": "notes/v1",
+    "tokenUsage": { "input": 10, "output": 10 },
+    "estimatedCostUsd": 0.0,
+    "timingsMs": {},
+    "createdAt": "2026-12-06T09:00:00Z"
+  }
+}

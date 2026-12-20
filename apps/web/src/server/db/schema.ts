@@ -211,3 +211,90 @@ export type ProcessingJob = typeof processingJobs.$inferSelect;
 export type Transcript = typeof transcripts.$inferSelect;
 export type TranscriptSegment = typeof transcriptSegments.$inferSelect;
 export type GlossaryTerm = typeof glossaryTerms.$inferSelect;
+
+// --- Phase 3: notes, versions, generation runs, usage records ---
+
+export const notes = appSchema.table(
+  "notes",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    lectureSessionId: uuid("lecture_session_id")
+      .notNull()
+      .references(() => lectureSessions.id, { onDelete: "cascade" }),
+    title: text("title").notNull(),
+    // currentVersionId is enforced at the application level (no FK to avoid
+    // a circular type dependency between notes and note_versions).
+    currentVersionId: uuid("current_version_id"),
+    ...timestamps,
+  },
+  (table) => [index("notes_lecture_session_id_idx").on(table.lectureSessionId)],
+);
+
+export const noteVersions = appSchema.table(
+  "note_versions",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    noteId: uuid("note_id")
+      .notNull()
+      .references(() => notes.id, { onDelete: "cascade" }),
+    versionNumber: integer("version_number").notNull(),
+    // Full validated NoteDocument as JSONB
+    document: jsonb("document").notNull(),
+    metadata: jsonb("metadata").notNull(),
+    ...timestamps,
+  },
+  (table) => [
+    index("note_versions_note_id_idx").on(table.noteId),
+    index("note_versions_version_number_idx").on(
+      table.noteId,
+      table.versionNumber,
+    ),
+  ],
+);
+
+export const noteGenerationRuns = appSchema.table(
+  "note_generation_runs",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    noteId: uuid("note_id")
+      .notNull()
+      .references(() => notes.id, { onDelete: "cascade" }),
+    status: text("status").notNull().default("queued"),
+    stage: text("stage"),
+    progressPercent: integer("progress_percent").notNull().default(0),
+    failureReason: text("failure_reason"),
+    startedAt: timestamp("started_at", { withTimezone: true }),
+    finishedAt: timestamp("finished_at", { withTimezone: true }),
+    ...timestamps,
+  },
+  (table) => [
+    index("note_generation_runs_note_id_idx").on(table.noteId),
+    index("note_generation_runs_status_idx").on(table.status),
+  ],
+);
+
+export const usageRecords = appSchema.table(
+  "usage_records",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    purpose: text("purpose").notNull(),
+    model: text("model").notNull(),
+    gateway: text("gateway").notNull(),
+    inputTokens: integer("input_tokens").notNull().default(0),
+    outputTokens: integer("output_tokens").notNull().default(0),
+    estimatedCostUsd: real("estimated_cost_usd").notNull().default(0),
+    ...timestamps,
+  },
+  (table) => [
+    index("usage_records_user_id_idx").on(table.userId),
+    index("usage_records_created_at_idx").on(table.createdAt),
+  ],
+);
+
+export type Note = typeof notes.$inferSelect;
+export type NoteVersion = typeof noteVersions.$inferSelect;
+export type NoteGenerationRun = typeof noteGenerationRuns.$inferSelect;
+export type UsageRecord = typeof usageRecords.$inferSelect;

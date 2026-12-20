@@ -1,0 +1,128 @@
+{
+  "version": 1,
+  "blocks": [
+    {
+      "id": "b1",
+      "type": "heading",
+      "origin": "lecture",
+      "sourceRefs": [
+        {
+          "transcriptId": "t2",
+          "segmentIndexes": [0],
+          "startMs": 0,
+          "endMs": 4000
+        }
+      ],
+      "uncertain": false,
+      "editedByUser": false,
+      "level": 1,
+      "text": "مشتق (Derivative)"
+    },
+    {
+      "id": "b2",
+      "type": "paragraph",
+      "origin": "lecture",
+      "sourceRefs": [
+        {
+          "transcriptId": "t2",
+          "segmentIndexes": [0],
+          "startMs": 0,
+          "endMs": 4000
+        }
+      ],
+      "uncertain": false,
+      "editedByUser": false,
+      "inlines": [
+        { "type": "text", "text": "مشتق تابع f در نقطهٔ x برابر حد " },
+        { "type": "inlineMath", "latex": "\\frac{f(x+h)-f(x)}{h}" },
+        { "type": "text", "text": " است وقتی h به صفر میل می‌کند." }
+      ]
+    },
+    {
+      "id": "b3",
+      "type": "displayFormula",
+      "origin": "lecture",
+      "sourceRefs": [
+        {
+          "transcriptId": "t2",
+          "segmentIndexes": [0],
+          "startMs": 0,
+          "endMs": 4000
+        }
+      ],
+      "uncertain": false,
+      "editedByUser": false,
+      "latex": "f'(x) = \\lim_{h \\to 0} \\frac{f(x+h)-f(x)}{h}",
+      "derivation": []
+    },
+    {
+      "id": "b4",
+      "type": "theoremRule",
+      "origin": "lecture",
+      "sourceRefs": [
+        {
+          "transcriptId": "t2",
+          "segmentIndexes": [2],
+          "startMs": 8000,
+          "endMs": 12000
+        }
+      ],
+      "uncertain": false,
+      "editedByUser": false,
+      "title": "قانون توان",
+      "statement": "مشتق x^n برابر n·x^(n-1) است",
+      "proofCollapsible": false
+    },
+    {
+      "id": "b5",
+      "type": "example",
+      "origin": "added",
+      "sourceRefs": [
+        {
+          "transcriptId": "t2",
+          "segmentIndexes": [4],
+          "startMs": 16000,
+          "endMs": 20000
+        }
+      ],
+      "uncertain": false,
+      "editedByUser": false,
+      "title": "مشتق sin(x)",
+      "statement": "مشتق sin x برابر cos x است",
+      "solution": ["درون متغیر است", "مشتق cos برابر منفی sin"]
+    },
+    {
+      "id": "b6",
+      "type": "callout",
+      "origin": "added",
+      "sourceRefs": [
+        {
+          "transcriptId": "t2",
+          "segmentIndexes": [1],
+          "startMs": 4000,
+          "endMs": 8000
+        }
+      ],
+      "uncertain": false,
+      "editedByUser": false,
+      "variant": "exam-tip",
+      "text": "نکته امتحانی: نماد مشتق f′(x) است؛ distinguish کردن f و f′ در امتحان ضروری است"
+    }
+  ],
+  "metadata": {
+    "title": "مشتق — جزوه",
+    "model": "fixture",
+    "gateway": "fixture",
+    "promptTemplateVersion": "notes/v1",
+    "tokenUsage": { "input": 200, "output": 260 },
+    "estimatedCostUsd": 0.001,
+    "timingsMs": {
+      "preprocess": 100,
+      "outline": 400,
+      "section": 1400,
+      "math": 80,
+      "total": 1980
+    },
+    "createdAt": "2026-12-06T09:05:00Z"
+  }
+}

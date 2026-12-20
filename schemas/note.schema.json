@@ -1,0 +1,374 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "Classor Note Document",
+  "description": "Versioned, block-based structured study note. Not Markdown or HTML to be parsed at render time.",
+  "version": "1.0.0",
+  "$defs": {
+    "Inline": {
+      "oneOf": [
+        {
+          "type": "object",
+          "required": ["type", "text"],
+          "properties": {
+            "type": { "const": "text" },
+            "text": { "type": "string" }
+          },
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "required": ["type", "text"],
+          "properties": {
+            "type": { "const": "bold" },
+            "text": { "type": "string" }
+          },
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "required": ["type", "text"],
+          "properties": {
+            "type": { "const": "italic" },
+            "text": { "type": "string" }
+          },
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "required": ["type", "text"],
+          "properties": {
+            "type": { "const": "inlineCode" },
+            "text": { "type": "string" }
+          },
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "required": ["type", "latex"],
+          "properties": {
+            "type": { "const": "inlineMath" },
+            "latex": { "type": "string" }
+          },
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "required": ["type", "term", "canonical"],
+          "properties": {
+            "type": { "const": "glossaryTerm" },
+            "term": { "type": "string" },
+            "canonical": { "type": "string" }
+          },
+          "additionalProperties": false
+        }
+      ]
+    },
+    "SourceRef": {
+      "type": "object",
+      "required": ["transcriptId", "segmentIndexes", "startMs", "endMs"],
+      "properties": {
+        "transcriptId": { "type": "string" },
+        "segmentIndexes": { "type": "array", "items": { "type": "integer" } },
+        "startMs": { "type": "integer" },
+        "endMs": { "type": "integer" }
+      },
+      "additionalProperties": false
+    },
+    "BlockBase": {
+      "type": "object",
+      "required": [
+        "id",
+        "type",
+        "origin",
+        "sourceRefs",
+        "uncertain",
+        "editedByUser"
+      ],
+      "properties": {
+        "id": { "type": "string" },
+        "type": { "type": "string" },
+        "origin": { "enum": ["lecture", "added"] },
+        "sourceRefs": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/SourceRef" }
+        },
+        "uncertain": { "type": "boolean" },
+        "editedByUser": { "type": "boolean" }
+      },
+      "additionalProperties": false
+    },
+    "BlockHeading": {
+      "allOf": [
+        { "$ref": "#/$defs/BlockBase" },
+        {
+          "required": ["level", "text"],
+          "properties": {
+            "type": { "const": "heading" },
+            "level": { "type": "integer", "minimum": 1, "maximum": 6 },
+            "text": { "type": "string" }
+          },
+          "additionalProperties": false
+        }
+      ]
+    },
+    "BlockParagraph": {
+      "allOf": [
+        { "$ref": "#/$defs/BlockBase" },
+        {
+          "required": ["inlines"],
+          "properties": {
+            "type": { "const": "paragraph" },
+            "inlines": {
+              "type": "array",
+              "items": { "$ref": "#/$defs/Inline" }
+            }
+          },
+          "additionalProperties": false
+        }
+      ]
+    },
+    "BlockList": {
+      "allOf": [
+        { "$ref": "#/$defs/BlockBase" },
+        {
+          "required": ["ordered", "items"],
+          "properties": {
+            "type": { "const": "list" },
+            "ordered": { "type": "boolean" },
+            "items": { "type": "array", "items": { "$ref": "#/$defs/Block" } }
+          },
+          "additionalProperties": false
+        }
+      ]
+    },
+    "BlockDefinition": {
+      "allOf": [
+        { "$ref": "#/$defs/BlockBase" },
+        {
+          "required": ["term", "definition"],
+          "properties": {
+            "type": { "const": "definition" },
+            "term": { "type": "string" },
+            "definition": { "type": "string" }
+          },
+          "additionalProperties": false
+        }
+      ]
+    },
+    "BlockTheoremRule": {
+      "allOf": [
+        { "$ref": "#/$defs/BlockBase" },
+        {
+          "required": ["statement"],
+          "properties": {
+            "type": { "const": "theoremRule" },
+            "title": { "type": "string" },
+            "statement": { "type": "string" },
+            "proof": { "type": "string" },
+            "proofCollapsible": { "type": "boolean" }
+          },
+          "additionalProperties": false
+        }
+      ]
+    },
+    "BlockExample": {
+      "allOf": [
+        { "$ref": "#/$defs/BlockBase" },
+        {
+          "required": ["statement"],
+          "properties": {
+            "type": { "const": "example" },
+            "title": { "type": "string" },
+            "statement": { "type": "string" },
+            "solution": {
+              "type": "array",
+              "items": { "type": "string" }
+            }
+          },
+          "additionalProperties": false
+        }
+      ]
+    },
+    "BlockDisplayFormula": {
+      "allOf": [
+        { "$ref": "#/$defs/BlockBase" },
+        {
+          "required": ["latex"],
+          "properties": {
+            "type": { "const": "displayFormula" },
+            "latex": { "type": "string" },
+            "derivation": { "type": "array", "items": { "type": "string" } }
+          },
+          "additionalProperties": false
+        }
+      ]
+    },
+    "BlockCallout": {
+      "allOf": [
+        { "$ref": "#/$defs/BlockBase" },
+        {
+          "required": ["variant", "text"],
+          "properties": {
+            "type": { "const": "callout" },
+            "variant": { "enum": ["remember", "warning", "exam-tip", "tip"] },
+            "text": { "type": "string" }
+          },
+          "additionalProperties": false
+        }
+      ]
+    },
+    "BlockTable": {
+      "allOf": [
+        { "$ref": "#/$defs/BlockBase" },
+        {
+          "required": ["columns", "rows"],
+          "properties": {
+            "type": { "const": "table" },
+            "columns": { "type": "array", "items": { "type": "string" } },
+            "rows": {
+              "type": "array",
+              "items": { "type": "array", "items": { "type": "string" } }
+            }
+          },
+          "additionalProperties": false
+        }
+      ]
+    },
+    "BlockDiagram": {
+      "allOf": [
+        { "$ref": "#/$defs/BlockBase" },
+        {
+          "required": ["nodes", "edges"],
+          "properties": {
+            "type": { "const": "diagram" },
+            "nodes": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "required": ["id", "label"],
+                "properties": {
+                  "id": { "type": "string" },
+                  "label": { "type": "string" }
+                },
+                "additionalProperties": false
+              }
+            },
+            "edges": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "required": ["from", "to"],
+                "properties": {
+                  "from": { "type": "string" },
+                  "to": { "type": "string" },
+                  "label": { "type": "string" }
+                },
+                "additionalProperties": false
+              }
+            },
+            "layout": { "enum": ["flow", "list", "cycle"] }
+          },
+          "additionalProperties": false
+        }
+      ]
+    },
+    "BlockCodeBlock": {
+      "allOf": [
+        { "$ref": "#/$defs/BlockBase" },
+        {
+          "required": ["language", "text"],
+          "properties": {
+            "type": { "const": "codeBlock" },
+            "language": { "type": "string" },
+            "text": { "type": "string" }
+          },
+          "additionalProperties": false
+        }
+      ]
+    },
+    "BlockCollapsibleDetails": {
+      "allOf": [
+        { "$ref": "#/$defs/BlockBase" },
+        {
+          "required": ["summary", "content"],
+          "properties": {
+            "type": { "const": "collapsibleDetails" },
+            "summary": { "type": "string" },
+            "content": { "type": "array", "items": { "$ref": "#/$defs/Block" } }
+          },
+          "additionalProperties": false
+        }
+      ]
+    },
+    "BlockDivider": {
+      "allOf": [
+        { "$ref": "#/$defs/BlockBase" },
+        {
+          "required": [],
+          "properties": {
+            "type": { "const": "divider" }
+          },
+          "additionalProperties": false
+        }
+      ]
+    },
+    "Block": {
+      "oneOf": [
+        { "$ref": "#/$defs/BlockHeading" },
+        { "$ref": "#/$defs/BlockParagraph" },
+        { "$ref": "#/$defs/BlockList" },
+        { "$ref": "#/$defs/BlockDefinition" },
+        { "$ref": "#/$defs/BlockTheoremRule" },
+        { "$ref": "#/$defs/BlockExample" },
+        { "$ref": "#/$defs/BlockDisplayFormula" },
+        { "$ref": "#/$defs/BlockCallout" },
+        { "$ref": "#/$defs/BlockTable" },
+        { "$ref": "#/$defs/BlockDiagram" },
+        { "$ref": "#/$defs/BlockCodeBlock" },
+        { "$ref": "#/$defs/BlockCollapsibleDetails" },
+        { "$ref": "#/$defs/BlockDivider" }
+      ]
+    },
+    "TokenUsage": {
+      "type": "object",
+      "required": ["input", "output"],
+      "properties": {
+        "input": { "type": "integer", "minimum": 0 },
+        "output": { "type": "integer", "minimum": 0 }
+      },
+      "additionalProperties": false
+    },
+    "NoteMetadata": {
+      "type": "object",
+      "required": [
+        "title",
+        "model",
+        "gateway",
+        "promptTemplateVersion",
+        "tokenUsage",
+        "estimatedCostUsd",
+        "timingsMs",
+        "createdAt"
+      ],
+      "properties": {
+        "title": { "type": "string" },
+        "model": { "type": "string" },
+        "gateway": { "type": "string" },
+        "promptTemplateVersion": { "type": "string" },
+        "tokenUsage": { "$ref": "#/$defs/TokenUsage" },
+        "estimatedCostUsd": { "type": "number", "minimum": 0 },
+        "timingsMs": { "type": "object" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "additionalProperties": false
+    }
+  },
+  "type": "object",
+  "required": ["version", "blocks", "metadata"],
+  "properties": {
+    "version": { "type": "integer", "minimum": 1 },
+    "blocks": { "type": "array", "items": { "$ref": "#/$defs/Block" } },
+    "metadata": { "$ref": "#/$defs/NoteMetadata" }
+  },
+  "additionalProperties": false
+}

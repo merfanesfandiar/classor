@@ -1,0 +1,23 @@
+{
+  "version": 1,
+  "blocks": [
+    {
+      "id": "b1",
+      "type": "image",
+      "origin": "added",
+      "sourceRefs": [],
+      "uncertain": false,
+      "editedByUser": false
+    }
+  ],
+  "metadata": {
+    "title": "تست",
+    "model": "fixture",
+    "gateway": "fixture",
+    "promptTemplateVersion": "notes/v1",
+    "tokenUsage": { "input": 10, "output": 10 },
+    "estimatedCostUsd": 0.0,
+    "timingsMs": {},
+    "createdAt": "2026-12-06T09:00:00Z"
+  }
+}
