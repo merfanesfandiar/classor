@@ -1,0 +1,1 @@
+ALTER TABLE "app"."users" ADD COLUMN "notes_consent_at" timestamp with time zone;

@@ -10,6 +10,18 @@ export const ERROR_CODES = {
   UNAUTHORIZED: "UNAUTHORIZED",
   RESET_TOKEN_INVALID: "RESET_TOKEN_INVALID",
   INTERNAL: "INTERNAL",
+  TRANSCRIPT_NOT_READY: "TRANSCRIPT_NOT_READY",
+  RUN_IN_PROGRESS: "RUN_IN_PROGRESS",
+  NOTE_NOT_READY: "NOTE_NOT_READY",
+  CONFIRM_OVERWRITE_EDITS: "CONFIRM_OVERWRITE_EDITS",
+  BLOCK_NOT_FOUND: "BLOCK_NOT_FOUND",
+  SECTION_NOT_FOUND: "SECTION_NOT_FOUND",
+  BUDGET_EXCEEDED: "BUDGET_EXCEEDED",
+  LLM_UNAVAILABLE: "LLM_UNAVAILABLE",
+  LLM_RATE_LIMITED: "LLM_RATE_LIMITED",
+  PROCESSING_UNAVAILABLE: "PROCESSING_UNAVAILABLE",
+  NOTE_GENERATION_FAILED: "NOTE_GENERATION_FAILED",
+  CONSENT_REQUIRED: "CONSENT_REQUIRED",
 } as const;
 
 export type ErrorCode = (typeof ERROR_CODES)[keyof typeof ERROR_CODES];
@@ -23,6 +35,18 @@ const PUBLIC_MESSAGES: Record<ErrorCode, string> = {
   UNAUTHORIZED: fa.errors.unauthorized,
   RESET_TOKEN_INVALID: fa.auth.resetInvalid,
   INTERNAL: fa.errors.internal,
+  TRANSCRIPT_NOT_READY: fa.notes.errors.transcriptNotReady,
+  RUN_IN_PROGRESS: fa.notes.errors.runInProgress,
+  NOTE_NOT_READY: fa.notes.errors.noteNotReady,
+  CONFIRM_OVERWRITE_EDITS: fa.notes.errors.confirmOverwriteEdits,
+  BLOCK_NOT_FOUND: fa.notes.errors.blockNotFound,
+  SECTION_NOT_FOUND: fa.notes.errors.sectionNotFound,
+  BUDGET_EXCEEDED: fa.notes.errors.budgetExceeded,
+  LLM_UNAVAILABLE: fa.notes.errors.llmUnavailable,
+  LLM_RATE_LIMITED: fa.notes.errors.llmRateLimited,
+  PROCESSING_UNAVAILABLE: fa.notes.errors.processingUnavailable,
+  NOTE_GENERATION_FAILED: fa.notes.errors.generationFailed,
+  CONSENT_REQUIRED: fa.notes.privacyConsentRequired,
 };
 
 const STATUS_BY_CODE: Record<ErrorCode, number> = {
@@ -34,6 +58,18 @@ const STATUS_BY_CODE: Record<ErrorCode, number> = {
   UNAUTHORIZED: 401,
   RESET_TOKEN_INVALID: 400,
   INTERNAL: 500,
+  TRANSCRIPT_NOT_READY: 409,
+  RUN_IN_PROGRESS: 409,
+  NOTE_NOT_READY: 409,
+  CONFIRM_OVERWRITE_EDITS: 409,
+  BLOCK_NOT_FOUND: 404,
+  SECTION_NOT_FOUND: 404,
+  BUDGET_EXCEEDED: 429,
+  LLM_UNAVAILABLE: 503,
+  LLM_RATE_LIMITED: 429,
+  PROCESSING_UNAVAILABLE: 503,
+  NOTE_GENERATION_FAILED: 422,
+  CONSENT_REQUIRED: 400,
 };
 
 export class AppError extends Error {

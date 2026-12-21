@@ -14,6 +14,9 @@ const envSchema = z.object({
   S3_SECRET_KEY: z.string().min(1),
   PROCESSING_INTERNAL_URL: z.url(),
   PROCESSING_INTERNAL_TOKEN: z.string().min(32),
+  // Per-user LLM token cap across all lectures; 0 = unlimited. Enforced by the
+  // web app from usage_records before each generation request.
+  LLM_TOKEN_BUDGET_PER_USER: z.coerce.number().int().min(0).default(0),
   // Optional; only the dev seed script reads it. Never a real credential.
   SEED_PASSWORD: z.string().min(8).optional(),
 });

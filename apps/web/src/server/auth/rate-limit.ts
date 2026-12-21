@@ -59,3 +59,25 @@ export async function recordAuthFailure(identityHash: string): Promise<void> {
 export async function clearAuthFailures(identityHash: string): Promise<void> {
   await getRedis().del(`fail:${identityHash}`, `lock:${identityHash}`);
 }
+
+/**
+ * Short-lived exclusive lock for expensive per-note operations. Prevents two
+ * concurrent generation requests for the same note from both starting.
+ */
+export async function acquireExclusiveLock(
+  key: string,
+  ttlSeconds: number,
+): Promise<boolean> {
+  const result = await getRedis().set(
+    `exclusive:${key}`,
+    "1",
+    "EX",
+    ttlSeconds,
+    "NX",
+  );
+  return result === "OK";
+}
+
+export async function releaseExclusiveLock(key: string): Promise<void> {
+  await getRedis().del(`exclusive:${key}`);
+}

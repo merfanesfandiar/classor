@@ -22,6 +22,20 @@
       "when": 1796540925038,
       "tag": "0002_fuzzy_toad",
       "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1797814912396,
+      "tag": "0003_free_mandrill",
+      "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1797815060526,
+      "tag": "0004_deep_monster_badoon",
+      "breakpoints": true
     }
   ]
 }

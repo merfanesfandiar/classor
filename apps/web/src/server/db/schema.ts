@@ -26,6 +26,9 @@ export const users = appSchema.table("users", {
   id: uuid("id").primaryKey().defaultRandom(),
   email: text("email").notNull().unique(),
   passwordHash: text("password_hash").notNull(),
+  // When the user accepted sending lecture text to the note-generation
+  // service. Recorded once; shown again in the UI privacy notice.
+  notesConsentAt: timestamp("notes_consent_at", { withTimezone: true }),
   ...timestamps,
 });
 
