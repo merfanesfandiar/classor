@@ -102,6 +102,10 @@ pnpm py:format                        # Ruff format + autofix
 pnpm lint / pnpm typecheck / pnpm test / pnpm build
 pnpm py:lint / pnpm py:typecheck / pnpm py:test
 
+# Note-quality eval (fixture provider, zero network/spend by default;
+# --live is opt-in via NOTES_EVAL_LIVE=1 + price table + --max-cost-usd)
+pnpm notes:eval
+
 # Database (web app schema)
 pnpm db:migrate                       # apply migrations (needs compose services up)
 pnpm db:seed                          # dev demo user (requires SEED_PASSWORD in apps/web/.env)

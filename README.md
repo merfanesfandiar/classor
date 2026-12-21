@@ -55,6 +55,18 @@ pnpm build        # production build of the web app
 
 Formatting: `pnpm format` (Prettier) and `pnpm py:format` (Ruff).
 
+## Note-quality eval
+
+```bash
+pnpm notes:eval                 # fixture provider only: no network, no spend
+pnpm notes:eval --min-coverage 0.9
+```
+
+The harness runs `apps/processing/eval/cases.json` through the real note pipeline and prints JSON
+metrics (schema validity, coverage, added ratio, warnings, tokens, latency). Live models are opt-in
+only: pass `--live` with `NOTES_EVAL_LIVE=1`, a configured hosted provider and price table, and a
+positive `--max-cost-usd` cap. See `docs/note-quality-rubric.md` and `docs/prompts.md`.
+
 ## License
 
 Proprietary — all rights reserved. See `LICENSE`.

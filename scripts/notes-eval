@@ -1,0 +1,30 @@
+#!/usr/bin/env bash
+# Note-quality eval harness wrapper.
+# Default: fixture LLM only, no network, zero spend.
+# Live mode: pass --live with NOTES_EVAL_LIVE=1, a hosted provider configured
+# in apps/processing/.env (or environment) and a price table set.
+set -euo pipefail
+
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+cd "$ROOT"
+
+if [ -f apps/processing/.env ]; then
+  set -a
+  # shellcheck disable=SC1091
+  . apps/processing/.env
+  set +a
+fi
+
+# The pipeline reads full service settings even when only the fixture LLM is
+# used; these harmless defaults let eval run without any services.
+export PROCESSING_DATABASE_URL="${PROCESSING_DATABASE_URL:-postgresql://eval:eval@localhost:5432/eval}"
+export PROCESSING_REDIS_URL="${PROCESSING_REDIS_URL:-redis://localhost:6379}"
+export PROCESSING_S3_ENDPOINT="${PROCESSING_S3_ENDPOINT:-http://localhost:9000}"
+export PROCESSING_S3_BUCKET="${PROCESSING_S3_BUCKET:-classor-eval}"
+export PROCESSING_S3_ACCESS_KEY="${PROCESSING_S3_ACCESS_KEY:-eval-dev-only}"
+export PROCESSING_S3_SECRET_KEY="${PROCESSING_S3_SECRET_KEY:-eval-dev-only-secret}"
+export PROCESSING_INTERNAL_TOKEN="${PROCESSING_INTERNAL_TOKEN:-eval-only-internal-token-change-me-0123456789}"
+export PROCESSING_ENVIRONMENT="${PROCESSING_ENVIRONMENT:-development}"
+
+export PYTHONPATH="$ROOT/apps/processing/src${PYTHONPATH:+:$PYTHONPATH}"
+exec uv run --directory apps/processing python -m classor_processing.eval "$@"

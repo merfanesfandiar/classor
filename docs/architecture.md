@@ -1,7 +1,10 @@
 # Architecture — Classor (کلاسور)
 
-Status: **Accepted for Phase 0 (foundations).** No product feature is implemented yet.
-This document is the reasoning record; day-to-day rules live in `AGENTS.md`, visual rules in `DESIGN.md`.
+Status: **Phase 3 (note generation, notes UI, eval harness) implemented.** Phases 0–2
+(foundations, auth/PWA, audio-to-transcript pipeline) are also implemented. Live AI providers
+remain unconfigured/untested; the deterministic fixture providers power all tests and default
+runs. This document is the reasoning record; day-to-day rules live in `AGENTS.md`, visual rules
+in `DESIGN.md`. See §17 for the Phase 3 architecture as built.
 
 ---
 
@@ -129,6 +132,12 @@ Ownership is enforced structurally: all user-owned access goes through `forUser(
 `src/server/db` outside `src/server/data`. Integration tests prove cross-user reads/deletes fail.
 
 ### Future tables (design only — not implemented)
+
+> Phase 3 update: the note-generation tables (`notes`, `note_versions`, `note_generation_runs`,
+> `usage_records`, and `users.notes_consent_at`) were implemented in the `app` schema and are
+> owned by the web app. The processing service is stateless for note generation (§17); it does
+> not read or write user data in the database. The `processing` schema remains reserved for the
+> future stateful worker/job tables (job checkpoints, embeddings).
 
 Relationships and the ownership rule for each:
 
@@ -362,3 +371,138 @@ resume proves painful in practice.
 - Implemented behind the same interface using faster-whisper.
 - **Not tested** — no NVIDIA GPU available in development.
 - Tests are skipped with an explicit reason.
+
+## 17. Note generation & reading (Phase 3, implemented)
+
+Turns a stored corrected transcript into a validated, block-based structured note document, with
+resumable generation, immutable version history, section-level regeneration, and a premium RTL
+reading experience. No live LLM endpoint has been configured or tested; everything below was
+exercised with the fixture provider and scripted test fakes (`apps/processing/eval/cases.json`,
+`tests/fixtures/notes/*`).
+
+### 17.1 Where the state lives
+
+- **Processing is stateless compute.** `POST /internal/notes/generate` and
+  `POST /internal/notes/regenerate-section` accept the transcript segments, title, options,
+  glossary and an optional budget limit; they return a validated `NoteDocument` (or validated
+  section blocks) plus token/latency metadata and warning codes. The service uses no per-user
+  database tables for notes and its only persistence is the optional private LLM-call cache
+  directory (`PROCESSING_LLM_CACHE_DIR`).
+- **Web owns all user data** in the `app` schema and persists every generation result:
+  - `notes` — one note per lecture session (`current_version_id` points at the latest version;
+    the FK was dropped in migration 0003 so version deletion/ordering is managed in the data
+    layer).
+  - `note_versions` — append-only immutable documents. Every user-visible change creates a new
+    row; history is never mutated. `metadata` stores `operation` (`generation`, `block_edit`,
+    `section_regeneration`, `restore`), `quality` (`warnings`, `coverageRatio`, `addedRatio`),
+    and provider/model/token/cost/timing facts.
+  - `note_generation_runs` — run audit rows (`queued`/`running`/`succeeded`/`failed`) with
+    provider estimates and warnings; exposed via `GET /api/v1/notes/{id}/runs/{runId}`.
+  - `usage_records` — per-user LLM usage for token budget enforcement.
+  - `users.notes_consent_at` — durable consent timestamp for sending lecture text to the LLM.
+- All note access goes through the scoped data-access layer (`src/server/data/scope.ts`),
+  enforced by ESLint plus integration tests for cross-user denial.
+
+### 17.2 Note schema (single source of truth, three mirrors)
+
+`schemas/note.schema.json` is canonical; `apps/web/src/lib/note-schema.ts` (Zod) and
+`apps/processing/src/classor_processing/schemas/note.py` (Pydantic v2) mirror it. Identical
+valid/invalid fixtures under `tests/fixtures/notes/` are run by both test suites, proving the
+mirrors agree. Blocks are discriminated by `type`: `heading`, `paragraph`, `list`, `definition`,
+`theoremRule`, `example`, `displayFormula`, `callout`, `table`, `diagram`, `codeBlock`,
+`collapsibleDetails`, `divider`. Every block carries `origin` (`lecture` or `added`),
+`sourceRefs`, `uncertain`, and `editedByUser`. The `image` block is reserved for Phase 4 and is
+explicitly rejected today (invalid fixture `03-image-block`).
+
+### 17.3 Pipeline (`apps/processing/src/classor_processing/pipeline/generate.py`)
+
+1. **Preprocess** — filters chit-chat segments and keeps original indices for source mapping.
+2. **Outline** — one LLM call on the full transcript; returns 2–6 contiguous topics covering all
+   segments. The `notes/v1` prompts wrap transcripts in untrusted-data fences (`docs/prompts.md`).
+3. **Sections** — one LLM call per topic, producing blocks with `sourceRefs` resolved back to
+   transcript-safe references.
+4. **Validation/repair** — LaTeX sanity check and diagram referential integrity; invalid
+   formulas/diagrams become uncertain callout blocks with warning codes rather than corrupt
+   notes. Blocks are validated against the Pydantic schema.
+5. **Coverage & faithfulness** — computes `coverage_ratio` (segments cited), `added_ratio`
+   (fraction of `added` blocks), and enforces the added-content toggle/cap in code. Warning
+   codes: `coverage_gap`, `added_ratio_capped`, `added_blocks_removed`, `invalid_formula`,
+   `invalid_diagram`, `invalid_blocks_dropped`, `chitchat_skipped`.
+6. **Assembly** — builds `NoteDocument` with model/gateway, prompt template version, token
+   usage, estimated cost and stage timings.
+
+Providers live behind `providers/llm.py`: `FixtureLlmProvider` (dev/CI, refuses production) and
+`OpenAiCompatibleLlmProvider` (hosted OpenAI-compatible HTTP, stdlib `urllib`, no vendor SDK,
+ordered gateway list with per-gateway circuit breaker, retry/backoff with jitter honoring
+`Retry-After`, token capture, price-table cost estimation). **The live provider is untested**
+because no endpoint was provided; only the fixture and test fakes were exercised.
+
+### 17.4 Resumability, budgets, consent
+
+- **Resumability:** every structured LLM call is cached by SHA-256 of provider, model, system
+  prompt, user prompt, schema and temperature (`pipeline/llm_cache.py`). Dev/tests use an
+  in-memory cache; setting `PROCESSING_LLM_CACHE_DIR` enables an atomic JSON-on-disk cache so a
+  killed generation resumes without re-paying for completed calls (proven by the kill-and-resume
+  test). Cached calls do not consume budget.
+- **Budgets:** `PROCESSING_LLM_TOKEN_BUDGET_PER_LECTURE` and `_PER_USER` (0 = unlimited) are
+  enforced by `TokenBudget`; the web app sums `usage_records` for the user budget and passes the
+  remaining amount to processing; the effective limit is the minimum of request/user/lecture
+  caps. Exceeding returns a typed error (HTTP 429 from processing) mapped to calm Persian text.
+- **Consent:** the first generation for a user requires `privacyConsent: true` and records
+  `users.notes_consent_at`; subsequent requests do not ask again. The UI shows the privacy
+  notice and requested detail level/added-content options before generating.
+- **Concurrency:** per-note Redis lock plus an active-run check reject concurrent generation or
+  section regeneration on the same note.
+- **Regeneration semantics:** a "section" is a top-level heading through the next heading of
+  the same or higher level. Regenerating a section that contains user-edited blocks requires
+  `confirmOverwriteEdits: true`; full regeneration likewise requires confirmation when the
+  current document contains edits. Regeneration and edits append a new immutable version.
+  Block edits set `editedByUser: true`.
+
+### 17.5 Web API (`/api/v1`)
+
+- `POST /api/v1/lectures/{id}/notes` — generate notes from the corrected transcript (consent,
+  budget, concurrency, rate limit).
+- `GET /api/v1/notes/{id}` — current note + document + version metadata.
+- `DELETE /api/v1/notes/{id}` — delete the note and its versions/runs.
+- `GET /api/v1/notes/{id}/versions`, `GET .../versions/{versionId}` — history and a specific
+  version; `POST .../versions/{versionId}/restore` — restore by appending a new version.
+- `PATCH /api/v1/notes/{id}/blocks/{blockId}` — edit one block, append a version.
+- `POST /api/v1/notes/{id}/sections/{sectionId}/regenerate` — regenerate one section, append a
+  version (optional overwrite-edits confirmation).
+- `GET /api/v1/notes/{id}/runs/{runId}` — run status/metadata.
+
+All boundaries validate with Zod (web) and Pydantic (processing); errors use the central
+`{ error: { code, message, requestId } }` shape with Persian messages. Logs contain ids, sizes,
+latency, status and token counts only — never prompts, transcripts, note text, or keys.
+
+### 17.6 Reading UI (`apps/web/src/components/notes/`)
+
+- `NotesTab` orchestrates load/generate/edit/regenerate/restore/delete; mounted in the lecture
+  page behind tabs with `forceMount` (generation state survives tab switches).
+- `NoteReader` renders the document at the `--measure-notes` (680px) reading measure with a
+  sticky desktop TOC, mobile TOC sheet, quality summary, version history sheet, print action,
+  and section regenerate controls on top-level headings.
+- `block-renderer.tsx` renders all 13 block types with `lecture`/`added` origin badges,
+  `uncertain` and `editedByUser` badges, source-ref lines, and edit actions. Math renders
+  client-side with KaTeX (`throwOnError: true`, `trust: false`) and falls back to raw LaTeX code
+  on failure; the CSS is bundled from the self-hosted package (no foreign runtime origin).
+- API responses are re-validated client-side with Zod (`components/notes/api.ts`); the UI only
+  renders structured blocks — never raw HTML or HTML from model output.
+- All user-visible strings come from `apps/web/src/i18n/fa.ts`; RTL, keyboard access, light/dark
+  tokens per `DESIGN.md`, and print styles (`.print-hide`, break-inside avoidance, light-palette
+  print variables) are implemented. Design tokens include `--measure-notes: 680px`.
+
+### 17.7 Eval harness
+
+`pnpm notes:eval` runs `apps/processing/eval/cases.json` through the real pipeline using the
+fixture provider (zero network, zero spend) and prints JSON metrics (schema validity, coverage,
+added ratio, forbidden-injection leaks, token usage, latency). Live runs require `--live`,
+`NOTES_EVAL_LIVE=1`, a configured hosted provider, a price table and a positive
+`--max-cost-usd` cap enforced between calls. See `docs/note-quality-rubric.md` and
+`docs/prompts.md` for the rubric and prompt-injection policy.
+
+### 17.8 Explicitly out of scope in Phase 3
+
+No flashcards, quizzes, chat, whiteboard photo processing, PDF export, live provider
+integration, or payment integration. Image blocks remain reserved for Phase 4.
