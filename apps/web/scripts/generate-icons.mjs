@@ -32,7 +32,9 @@ const targets = [
 ];
 
 for (const target of targets) {
-  await sharp(Buffer.from(svg(target.size, target.maskable))).png().toFile(new URL(target.name, out));
+  await sharp(Buffer.from(svg(target.size, target.maskable)))
+    .png()
+    .toFile(new URL(target.name, out));
 }
 
 await sharp(Buffer.from(svg(64, false))).toFile(new URL("favicon.svg", out));
