@@ -117,42 +117,31 @@ One PostgreSQL instance, two schemas, two roles (least privilege):
 - Migrations: drizzle-kit manages `app`, Alembic manages `processing`. Two tools, two schemas, no
   overlap — each service deploys its own migrations.
 
-### Implemented now (Phase 1, web `app` schema)
+### Implemented now (web `app` schema)
 
-- `users`: `id` (uuid, PK), `email` (text, unique), `password_hash` (text), `created_at`,
-  `updated_at` (auto-updated).
-- `sessions`: `id` (uuid, PK), `user_id` (FK → users, cascade), `token_hash` (sha-256, unique),
-  `last_seen_at`, `expires_at` (absolute), `created_at`, `updated_at`. Indexes on `user_id` and
-  `expires_at`.
-- `password_reset_tokens`: `id`, `user_id` (FK, cascade), `token_hash` (unique), `expires_at`,
-  `used_at` (nullable), `created_at`, `updated_at`. Index on `user_id`.
+- `users` (incl. `notes_consent_at`), `sessions`, `password_reset_tokens` — auth and consent.
+- `courses`, `lecture_sessions`, `audio_files`, `processing_jobs`, `transcripts`,
+  `transcript_segments`, `glossary_terms` — courses, lectures, uploads and corrected transcripts.
+- `notes`, `note_versions` (immutable history), `note_generation_runs`, `usage_records` — Phase 3
+  note generation and metering; owned by the web app (§17).
 
 Ownership is enforced structurally: all user-owned access goes through `forUser(userId)` in
 `src/server/data/scope.ts`, which injects the owner predicate by construction. ESLint bans importing
 `src/server/db` outside `src/server/data`. Integration tests prove cross-user reads/deletes fail.
 
-### Future tables (design only — not implemented)
+The processing service does not read or write user data in the database for note generation: it is
+stateless compute (§17). The `processing` schema remains reserved for future stateful worker/job
+tables (checkpoints, embeddings).
 
-> Phase 3 update: the note-generation tables (`notes`, `note_versions`, `note_generation_runs`,
-> `usage_records`, and `users.notes_consent_at`) were implemented in the `app` schema and are
-> owned by the web app. The processing service is stateless for note generation (§17); it does
-> not read or write user data in the database. The `processing` schema remains reserved for the
-> future stateful worker/job tables (job checkpoints, embeddings).
+### Remaining planned tables (design only — not implemented)
 
 Relationships and the ownership rule for each:
 
-- `courses` — owned by a user (or shared later); `user_id` FK. A user owns their courses.
-- `lecture_sessions` — `course_id` FK → courses, `user_id` FK → users. Owned via `user_id`.
-- `audio_files` — `lecture_session_id` FK; storage key + size + content type. Owned transitively
-  via the lecture's `user_id` (query must join through lecture_sessions).
-- `transcripts` — `lecture_session_id` FK, segments as JSONB. Owned transitively.
-- `notes` — `lecture_session_id` FK, structured document as JSONB. Owned transitively.
 - `note_assets` (whiteboard photos) — `note_id` FK, storage key. Owned transitively.
 - `flashcards`, `quizzes` — `note_id` FK, owned transitively.
 - `chat_threads`, `chat_messages` — `user_id` + optional `course_id`/`lecture_session_id`; messages
   owned via thread ownership.
 - `subscriptions` — `user_id` FK, plan, status, period. Owned via `user_id`.
-- `usage_records` — `user_id`, metered event, quantity, timestamp. Owned via `user_id`.
 
 Rule: every new table with user-owned rows is reachable only through `forUser()` (or a documented
 transitive-ownership helper that joins through the lecture), and gets an ownership test in the same

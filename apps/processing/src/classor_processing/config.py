@@ -39,8 +39,8 @@ class Settings(BaseSettings):
     llm_cache_dir: str = Field(default="")
 
     # Estimated cost per 1,000 tokens, keyed by model name (USD).
-    # Example: llm_price_per_1k_tokens='gpt-4o-mini:0.15:0.60'
-    # (input_price:output_price per 1k tokens)
+    # Example: llm_price_per_1k_tokens='gpt-4o-mini:0.00015:0.0006'
+    # (input_price:output_price per 1k tokens; divide per-1M prices by 1000)
     llm_price_per_1k_tokens: str = Field(default="")
 
     def gateways(self) -> list[str]:
