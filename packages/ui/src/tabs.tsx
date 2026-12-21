@@ -6,6 +6,8 @@ export interface TabItem {
   value: string;
   label: string;
   content: ReactNode;
+  /** Keep the panel mounted while inactive (e.g. long-running forms). */
+  forceMount?: boolean | undefined;
 }
 
 export interface TabsProps {
@@ -13,6 +15,7 @@ export interface TabsProps {
   defaultValue?: string;
   value?: string;
   onValueChange?: (value: string) => void;
+  listClassName?: string | undefined;
 }
 
 export function Tabs({
@@ -20,6 +23,7 @@ export function Tabs({
   defaultValue,
   value,
   onValueChange,
+  listClassName,
 }: TabsProps): React.JSX.Element {
   const first = items[0]?.value;
   return (
@@ -29,7 +33,9 @@ export function Tabs({
       value={value}
       onValueChange={onValueChange}
     >
-      <TabsPrimitive.List className="flex gap-1 border-b border-border">
+      <TabsPrimitive.List
+        className={cn("flex gap-1 border-b border-border", listClassName)}
+      >
         {items.map((item) => (
           <TabsPrimitive.Trigger
             key={item.value}
@@ -47,7 +53,8 @@ export function Tabs({
         <TabsPrimitive.Content
           key={item.value}
           value={item.value}
-          className="pt-4 outline-none"
+          forceMount={item.forceMount ? true : undefined}
+          className="pt-4 outline-none data-[state=inactive]:hidden"
         >
           {item.content}
         </TabsPrimitive.Content>

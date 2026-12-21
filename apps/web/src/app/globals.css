@@ -17,3 +17,46 @@ body {
 :lang(fa) {
   letter-spacing: 0 !important;
 }
+
+/* Printing always uses the warm-paper light palette, whatever theme is on. */
+@media print {
+  :root,
+  .dark {
+    --background: #ffffff;
+    --surface: #ffffff;
+    --surface-2: #f4f4f4;
+    --border: #cccccc;
+    --border-strong: #888888;
+    --fg: #000000;
+    --fg-secondary: #333333;
+    --fg-muted: #555555;
+    --accent: #8a5800;
+    --accent-soft: #f5e8cc;
+    --info: #2f5fa8;
+    --info-soft: #e3ebf7;
+    --success: #2e6b34;
+    --success-soft: #e2f0e2;
+    --warning: #7a5a00;
+    --warning-soft: #fbf0d2;
+    --danger: #b3372b;
+    --danger-soft: #f9e4e0;
+  }
+
+  .print-hide {
+    display: none !important;
+  }
+
+  body {
+    background: #ffffff;
+  }
+
+  .note-article {
+    max-width: none;
+  }
+
+  .note-block,
+  .note-block table,
+  .note-block pre {
+    break-inside: avoid;
+  }
+}

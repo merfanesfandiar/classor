@@ -25,12 +25,102 @@ import {
 import { Mic, MoreHorizontal } from "lucide-react";
 import { fa } from "@/i18n/fa";
 import { useToast } from "@classor/ui";
+import { NoteBlocks } from "@/components/notes/block-renderer";
+import type { NoteDocument } from "@/lib/note-schema";
 
 const SELECT_OPTIONS = [
   { value: "a", label: "ریاضی ۱" },
   { value: "b", label: "فیزیک ۱" },
   { value: "c", label: "برنامه‌نویسی" },
 ];
+
+const SAMPLE_NOTE: NoteDocument = {
+  version: 1,
+  metadata: {
+    title: "نمونهٔ جزوهٔ هوشمند",
+    model: "fixture",
+    gateway: "fixture",
+    promptTemplateVersion: "notes/v1",
+    tokenUsage: { input: 1200, output: 800 },
+    estimatedCostUsd: 0,
+    timingsMs: { total: 420 },
+    createdAt: "2026-01-01T10:00:00.000Z",
+  },
+  blocks: [
+    {
+      id: "sample-heading",
+      type: "heading",
+      level: 1,
+      text: "مشتق چیست؟",
+      origin: "lecture",
+      sourceRefs: [],
+      uncertain: false,
+      editedByUser: false,
+    },
+    {
+      id: "sample-paragraph",
+      type: "paragraph",
+      origin: "lecture",
+      sourceRefs: [
+        {
+          transcriptId: "t1",
+          segmentIndexes: [0],
+          startMs: 12000,
+          endMs: 26000,
+        },
+      ],
+      uncertain: false,
+      editedByUser: false,
+      inlines: [
+        { type: "text", text: "استاد گفت مشتق یعنی آهنگ تغییر لحظه‌ای: " },
+        {
+          type: "inlineMath",
+          latex: "f'(x)=\\lim_{h\\to 0}\\frac{f(x+h)-f(x)}{h}",
+        },
+      ],
+    },
+    {
+      id: "sample-formula",
+      type: "displayFormula",
+      origin: "lecture",
+      sourceRefs: [],
+      uncertain: false,
+      editedByUser: false,
+      latex: "\\frac{d}{dx}x^n = n x^{n-1}",
+      derivation: ["از تعریف حد استفاده می‌کنیم.", "جمله‌ها ساده می‌شوند."],
+    },
+    {
+      id: "sample-added",
+      type: "callout",
+      variant: "exam-tip",
+      text: "اگر نمودار موقعیت را داشته باشی، مشتق همان شیب خط مماس است.",
+      origin: "added",
+      sourceRefs: [],
+      uncertain: false,
+      editedByUser: false,
+    },
+    {
+      id: "sample-list",
+      type: "list",
+      ordered: true,
+      origin: "lecture",
+      sourceRefs: [],
+      uncertain: false,
+      editedByUser: false,
+      items: [
+        {
+          id: "sample-list-1",
+          type: "paragraph",
+          origin: "lecture",
+          sourceRefs: [],
+          uncertain: false,
+          editedByUser: false,
+          inlines: [{ type: "text", text: "حد را حساب کن." }],
+        },
+      ],
+    },
+  ],
+};
 
 function Section({
   title,
@@ -238,6 +328,17 @@ export function DesignShowcase(): React.JSX.Element {
               title="بارگذاری کامل نشد"
               body="اینترنتت را بررسی کن و دوباره بزن."
               requestId="req-123"
+            />
+          </div>
+        </Section>
+
+        <Section title={fa.notes.title}>
+          <div className="max-w-[var(--measure-notes)] font-reading text-md leading-loose text-fg">
+            <NoteBlocks
+              blocks={SAMPLE_NOTE.blocks}
+              showSources
+              editMode={false}
+              onEdit={() => undefined}
             />
           </div>
         </Section>

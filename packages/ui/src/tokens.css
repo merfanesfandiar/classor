@@ -34,6 +34,9 @@
   --danger-soft: #f9e4e0;
   --focus: #2f5fa8;
 
+  /* Notes reading measure (DESIGN.md §3: max 680px). */
+  --measure-notes: 680px;
+
   --shadow-1: 0 1px 2px rgb(38 34 26 / 0.06);
   --shadow-2: 0 2px 8px -2px rgb(38 34 26 / 0.1);
   --shadow-3: 0 8px 24px -8px rgb(38 34 26 / 0.16);

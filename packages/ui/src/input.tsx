@@ -47,8 +47,8 @@ export function Textarea({
 
 export interface FieldProps {
   label: string;
-  hint?: string;
-  error?: string;
+  hint?: string | undefined;
+  error?: string | undefined;
   children: (ids: { id: string; describedBy: string | undefined }) => ReactNode;
 }
 

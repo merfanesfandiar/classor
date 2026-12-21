@@ -3,8 +3,9 @@
 import { useCallback, useEffect, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import { Trash2, Upload } from "lucide-react";
-import { Card, Progress } from "@classor/ui";
+import { Card, Progress, Tabs, type TabItem } from "@classor/ui";
 import { fa } from "@/i18n/fa";
+import { NotesTab } from "@/components/notes/notes-tab";
 
 interface Lecture {
   id: string;
@@ -37,6 +38,68 @@ const STEPS = [
   "correcting",
   "ready",
 ] as const;
+
+function statusLabel(status: string): string {
+  const labels: Record<string, string> = fa.lecture.steps;
+  if (status === "failed") return fa.lecture.statusFailed;
+  return labels[status] ?? status;
+}
+
+function TranscriptPanel({
+  transcript,
+  version,
+  onVersionChange,
+}: {
+  transcript: Transcript;
+  version: "raw" | "corrected";
+  onVersionChange: (version: "raw" | "corrected") => void;
+}): React.JSX.Element {
+  return (
+    <Card className="print-hide">
+      <div className="mb-4 flex items-center justify-between">
+        <h2 className="font-display text-lg font-semibold text-fg">
+          {fa.transcript.title}
+        </h2>
+        <div className="flex gap-2">
+          <button
+            type="button"
+            onClick={() => {
+              onVersionChange("raw");
+            }}
+            className={`rounded-sm px-3 py-1.5 text-xs ${version === "raw" ? "bg-surface-2 text-fg" : "text-fg-muted"}`}
+          >
+            {fa.transcript.raw}
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              onVersionChange("corrected");
+            }}
+            className={`rounded-sm px-3 py-1.5 text-xs ${version === "corrected" ? "bg-surface-2 text-fg" : "text-fg-muted"}`}
+          >
+            {fa.transcript.corrected}
+          </button>
+        </div>
+      </div>
+      <div className="font-reading space-y-3">
+        {transcript.segments.map((seg) => (
+          <p
+            key={seg.id}
+            className={`leading-8 ${seg.uncertain ? "rounded-sm bg-warning-soft px-2" : ""} ${seg.edited ? "border-s-2 border-accent-fill ps-3" : ""}`}
+          >
+            <span className="text-xs text-fg-muted tabular-nums">
+              {new Intl.NumberFormat("fa-IR").format(
+                Math.round(seg.startMs / 1000),
+              )}
+              s
+            </span>{" "}
+            {seg.text}
+          </p>
+        ))}
+      </div>
+    </Card>
+  );
+}
 
 export default function LectureDetailPage(): React.JSX.Element {
   const params = useParams<{ id: string }>();
@@ -131,15 +194,38 @@ export default function LectureDetailPage(): React.JSX.Element {
     lecture.status as (typeof STEPS)[number],
   );
 
+  const tabItems: TabItem[] = [
+    {
+      value: "notes",
+      label: fa.notes.tabs.notes,
+      forceMount: true,
+      content: <NotesTab lectureId={id} />,
+    },
+  ];
+  if (transcript && transcript.segments.length > 0) {
+    tabItems.push({
+      value: "transcript",
+      label: fa.notes.tabs.transcript,
+      forceMount: true,
+      content: (
+        <TranscriptPanel
+          transcript={transcript}
+          version={version}
+          onVersionChange={setVersion}
+        />
+      ),
+    });
+  }
+
   return (
-    <div className="mx-auto w-full max-w-3xl space-y-6 px-4 py-6 md:px-6">
-      <header className="flex items-start justify-between gap-4">
+    <div className="mx-auto w-full max-w-4xl space-y-6 px-4 py-6 md:px-6">
+      <header className="flex items-start justify-between gap-4 print-hide">
         <div>
           <h1 className="font-display text-xl font-semibold text-fg">
             {lecture.title}
           </h1>
           <p className="text-sm text-fg-secondary">
-            {fa.lecture.status}: {lecture.status}
+            {fa.lecture.status}: {statusLabel(lecture.status)}
           </p>
         </div>
         <button
@@ -148,14 +234,14 @@ export default function LectureDetailPage(): React.JSX.Element {
             void deleteLecture();
           }}
           aria-label={fa.lecture.delete}
-          className="flex size-11 items-center justify-center rounded-md text-fg-muted hover:bg-danger-soft hover:text-danger"
+          className="flex size-11 items-center justify-center rounded-md text-fg-muted hover:bg-danger-soft hover:text-danger print-hide"
         >
           <Trash2 size={20} strokeWidth={1.5} aria-hidden />
         </button>
       </header>
 
       {lecture.status === "uploaded" && !transcript && (
-        <Card>
+        <Card className="print-hide">
           <label className="flex cursor-pointer flex-col items-center gap-3 py-8">
             <Upload
               size={32}
@@ -184,7 +270,7 @@ export default function LectureDetailPage(): React.JSX.Element {
       )}
 
       {lecture.status !== "uploaded" && (
-        <Card>
+        <Card className="print-hide">
           <ol className="space-y-3">
             {STEPS.map((step, index) => {
               const done =
@@ -220,50 +306,12 @@ export default function LectureDetailPage(): React.JSX.Element {
         </Card>
       )}
 
-      {transcript && transcript.segments.length > 0 && (
-        <Card>
-          <div className="mb-4 flex items-center justify-between">
-            <h2 className="font-display text-lg font-semibold text-fg">
-              {fa.transcript.title}
-            </h2>
-            <div className="flex gap-2">
-              <button
-                type="button"
-                onClick={() => {
-                  setVersion("raw");
-                }}
-                className={`rounded-sm px-3 py-1.5 text-xs ${version === "raw" ? "bg-surface-2 text-fg" : "text-fg-muted"}`}
-              >
-                {fa.transcript.raw}
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  setVersion("corrected");
-                }}
-                className={`rounded-sm px-3 py-1.5 text-xs ${version === "corrected" ? "bg-surface-2 text-fg" : "text-fg-muted"}`}
-              >
-                {fa.transcript.corrected}
-              </button>
-            </div>
-          </div>
-          <div className="font-reading space-y-3">
-            {transcript.segments.map((seg) => (
-              <p
-                key={seg.id}
-                className={`leading-8 ${seg.uncertain ? "rounded-sm bg-warning-soft px-2" : ""} ${seg.edited ? "border-s-2 border-accent-fill ps-3" : ""}`}
-              >
-                <span className="text-xs text-fg-muted tabular-nums">
-                  {new Intl.NumberFormat("fa-IR").format(
-                    Math.round(seg.startMs / 1000),
-                  )}
-                  s
-                </span>{" "}
-                {seg.text}
-              </p>
-            ))}
-          </div>
-        </Card>
+      {lecture.status !== "uploaded" && (
+        <Tabs
+          items={tabItems}
+          defaultValue="notes"
+          listClassName="print-hide"
+        />
       )}
     </div>
   );
