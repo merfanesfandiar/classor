@@ -19,6 +19,9 @@ class Segment:
     text: str
     confidence: float | None = None
     language: str = "fa"
+    # Original position in the stored transcript. Section regeneration uses
+    # this so source references still point at real transcript segments.
+    original_index: int | None = None
 
 
 @dataclass

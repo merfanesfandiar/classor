@@ -20,3 +20,9 @@ def valid_env(monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
     for key, value in VALID_ENV.items():
         monkeypatch.setenv(key, value)
     yield
+
+
+@pytest.fixture
+def anyio_backend() -> str:
+    """Run async tests on asyncio only (trio is not a dependency)."""
+    return "asyncio"

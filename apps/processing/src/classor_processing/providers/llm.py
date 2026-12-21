@@ -50,6 +50,9 @@ class LlmResult:
     provider: str
     model: str
     cost_usd: float = 0.0
+    # True when the result came from the LLM call cache: no new tokens were
+    # spent, so budget accounting and usage records must skip it.
+    cached: bool = False
 
 
 class CircuitBreaker:
@@ -86,6 +89,9 @@ class CircuitBreaker:
 
 
 class LlmProvider(Protocol):
+    provider_name: str
+    model: str
+
     async def generate_structured(
         self,
         system_prompt: str,
@@ -358,9 +364,17 @@ def _load_fixture_lines() -> dict[str, list[str]]:
     return _FIXTURE_LINES
 
 
-def _lecture_key(transcript: str) -> str:
-    """Heuristically map a transcript to one of the fixture lectures."""
-    lower = transcript.lower()
+def _lecture_key(prompt: str) -> str:
+    """Heuristically map a transcript to one of the fixture lectures.
+
+    For note prompts the transcript is fenced in `<transcript>` tags; inspect
+    only that region so few-shot examples outside the fence never influence
+    the chosen fixture.
+    """
+    start = prompt.find("<transcript>")
+    end = prompt.find("</transcript>")
+    text = prompt[start + len("<transcript>") : end] if start != -1 and end != -1 else prompt
+    lower = text.lower()
     if any(term in lower for term in ("push", "pop", "stack", "lifo", "overflow", "underflow")):
         return "data-structures"
     if any(
@@ -384,6 +398,7 @@ class FixtureLlmProvider:
 
     def __init__(self) -> None:
         self.provider_name = "fixture"
+        self.model = "fixture"
         self._notes = _load_fixture_notes()
         self._lines = _load_fixture_lines()
         self._call_count = 0
@@ -399,15 +414,18 @@ class FixtureLlmProvider:
         self._call_count += 1
         key = _lecture_key(user_prompt)
 
-        # --- Simulated failure modes (selected by transcript keyword) -------
-        if "timeout" in user_prompt.lower():
+        # --- Simulated failure modes -----------------------------------------
+        # Trigger tokens are explicit markers (`[sim:...]`) so ordinary lecture
+        # text or timestamps never trigger a failure by accident.
+        marker = user_prompt.lower()
+        if "[sim:timeout]" in marker:
             await asyncio.sleep(100)
             raise TimeoutError("Simulated LLM timeout")
-        if "rate-limit" in user_prompt.lower() or "429" in user_prompt:
+        if "[sim:rate-limit]" in marker:
             raise LlmProviderError(429, "Simulated rate limit", retry_after=5)
-        if "server-error" in user_prompt.lower() or "500" in user_prompt:
+        if "[sim:server-error]" in marker:
             raise LlmProviderError(500, "Simulated server error")
-        if "invalid-json" in user_prompt.lower():
+        if "[sim:invalid-json]" in marker:
             return LlmResult(
                 content="{not valid json",
                 input_tokens=10,
@@ -415,7 +433,7 @@ class FixtureLlmProvider:
                 provider=self.provider_name,
                 model="fixture",
             )
-        if "truncated" in user_prompt.lower():
+        if "[sim:truncated]" in marker:
             return LlmResult(
                 content='{"version": 1, "blocks": [{"id": "b1", "type": "heading"',
                 input_tokens=10,
@@ -424,11 +442,16 @@ class FixtureLlmProvider:
                 model="fixture",
             )
 
-        # Correction stage asks for {"lines": [...]}. Note generation asks for
-        # a full NoteDocument.
+        # The pipeline asks for three different structured shapes. Detect the
+        # requested shape from the schema so the fixture stays deterministic
+        # for every stage.
         required = schema.get("required", []) if schema else []
         if schema and isinstance(required, list) and "lines" in required:
             content = json.dumps({"lines": self._lines.get(key, self._lines["data-structures"])})
+        elif schema and isinstance(required, list) and "topics" in required:
+            content = json.dumps(_fixture_outline(user_prompt, key), ensure_ascii=False)
+        elif schema and schema.get("type") == "array":
+            content = json.dumps(_fixture_section_blocks(user_prompt, key), ensure_ascii=False)
         else:
             content = self._notes.get(key, self._notes["data-structures"])
         return LlmResult(
@@ -439,6 +462,137 @@ class FixtureLlmProvider:
             model="fixture",
             cost_usd=0.0,
         )
+
+
+def _fixture_outline(user_prompt: str, key: str) -> dict[str, object]:
+    """Deterministic outline covering the whole segment list.
+
+    The prompt states `Total segments: N`; splitting into two topics exercises
+    the multi-section path without inventing content.
+    """
+    import re
+
+    match = re.search(r"Total segments:\s*(\d+)", user_prompt)
+    count = max(1, int(match.group(1)) if match else 1)
+    titles = {
+        "data-structures": ("پشته و عملیات آن", "پیاده‌سازی و موارد استفاده"),
+        "calculus": ("تعریف مشتق", "قواعد مشتق‌گیری"),
+        "physics": ("قانون دوم نیوتن", "انرژی و بقای آن"),
+    }
+    first, second = titles.get(key, ("بخش اول", "بخش دوم"))
+    if count <= 2:
+        return {
+            "topics": [
+                {
+                    "title": first,
+                    "startSegmentIndex": 0,
+                    "endSegmentIndex": count - 1,
+                    "summary": "بخش اصلی درس",
+                }
+            ]
+        }
+    split = count // 2
+    return {
+        "topics": [
+            {
+                "title": first,
+                "startSegmentIndex": 0,
+                "endSegmentIndex": split - 1,
+                "summary": "بخش نخست درس",
+            },
+            {
+                "title": second,
+                "startSegmentIndex": split,
+                "endSegmentIndex": count - 1,
+                "summary": "بخش دوم درس",
+            },
+        ]
+    }
+
+
+def _fixture_section_blocks(user_prompt: str, key: str) -> list[dict[str, object]]:
+    """A small, valid set of draft blocks for a section.
+
+    Drafts deliberately omit id/editedByUser/transcriptId/segmentIndexes: the
+    pipeline normalizes those fields. Including one added block exercises the
+    faithfulness accounting path.
+    """
+    import re
+
+    title_match = re.search(r"Topic:\s*(.+)", user_prompt)
+    title = title_match.group(1).strip() if title_match else "بخش درس"
+    first_start = 0
+    first_end = 4500
+    range_match = re.search(r"Section range:\s*(\d+)ms-(\d+)ms", user_prompt)
+    if range_match:
+        first_start = int(range_match.group(1))
+        first_end = int(range_match.group(2))
+
+    blocks: list[dict[str, object]] = [
+        {
+            "type": "heading",
+            "origin": "lecture",
+            "sourceRefs": [{"startMs": first_start, "endMs": first_end}],
+            "uncertain": False,
+            "level": 2,
+            "text": title,
+        },
+        {
+            "type": "paragraph",
+            "origin": "lecture",
+            "sourceRefs": [{"startMs": first_start, "endMs": first_end}],
+            "uncertain": False,
+            "inlines": [
+                {"type": "text", "text": "این بخش از درس به "},
+                {"type": "bold", "text": title},
+                {"type": "text", "text": " می‌پردازد."},
+            ],
+        },
+    ]
+
+    if key == "data-structures":
+        blocks.append(
+            {
+                "type": "definition",
+                "origin": "lecture",
+                "sourceRefs": [{"startMs": first_start, "endMs": first_end}],
+                "uncertain": False,
+                "term": "push",
+                "definition": "افزودن عنصر به بالای پشته.",
+            }
+        )
+    elif key == "calculus":
+        blocks.append(
+            {
+                "type": "displayFormula",
+                "origin": "lecture",
+                "sourceRefs": [{"startMs": first_start, "endMs": first_end}],
+                "uncertain": False,
+                "latex": "f'(x) = \\lim_{h \\to 0} \\frac{f(x+h)-f(x)}{h}",
+            }
+        )
+    elif key == "physics":
+        blocks.append(
+            {
+                "type": "displayFormula",
+                "origin": "lecture",
+                "sourceRefs": [{"startMs": first_start, "endMs": first_end}],
+                "uncertain": False,
+                "latex": "F = ma",
+            }
+        )
+
+    blocks.append(
+        {
+            "type": "callout",
+            "origin": "added",
+            "sourceRefs": [{"startMs": first_start, "endMs": first_end}],
+            "uncertain": False,
+            "variant": "tip",
+            "text": "برای مرور سریع، این بخش را با جزوهٔ جلسهٔ قبل مقایسه کن.",
+        }
+    )
+    return blocks
 
 
 # ---------------------------------------------------------------------------
@@ -578,7 +732,8 @@ class OpenAiCompatibleProvider:
                     last_error = LlmProviderError(
                         exc.code, f"HTTP {exc.code}: {body_text[:200]}", retry_after=delay
                     )
-                    await asyncio.sleep(delay)
+                    if attempt < 5:
+                        await asyncio.sleep(delay)
                     continue
                 raise LlmProviderError(exc.code, f"HTTP {exc.code}: {body_text[:200]}") from exc
             except (urllib.error.URLError, OSError) as exc:
@@ -591,16 +746,25 @@ class OpenAiCompatibleProvider:
 
             if "error" in payload:
                 err = payload["error"]
-                status = int(payload.get("error", {}).get("code") or 500)
+                status = int(err.get("code") or 500) if isinstance(err, dict) else 500
                 raise LlmProviderError(status, f"Gateway error: {err}")
 
-            choice = payload["choices"][0]
-            content = choice["message"]["content"]
-            usage = payload.get("usage", {})
-            input_tokens = int(
-                usage.get("prompt_tokens", self._estimate_tokens(user_prompt + system_prompt))
+            choices = payload.get("choices")
+            if not isinstance(choices, list) or not choices:
+                raise LlmProviderError(None, "Gateway response missing choices")
+            choice = choices[0]
+            message = choice.get("message") if isinstance(choice, dict) else None
+            content = message.get("content") if isinstance(message, dict) else None
+            if not isinstance(content, str):
+                raise LlmProviderError(None, "Gateway response missing content")
+            raw_usage = payload.get("usage")
+            usage: dict[str, object] = raw_usage if isinstance(raw_usage, dict) else {}
+            input_tokens = _token_count(
+                usage.get("prompt_tokens"), self._estimate_tokens(user_prompt + system_prompt)
             )
-            output_tokens = int(usage.get("completion_tokens", self._estimate_tokens(content)))
+            output_tokens = _token_count(
+                usage.get("completion_tokens"), self._estimate_tokens(content)
+            )
             cost = self._estimate_cost(input_tokens, output_tokens)
 
             self._breakers[base_url].record_success()
@@ -639,6 +803,12 @@ class OpenAiCompatibleProvider:
     def _estimate_cost(self, input_tokens: int, output_tokens: int) -> float:
         inp_price, out_price = self.price_table.get(self.model, (0.0, 0.0))
         return (input_tokens / 1000.0) * inp_price + (output_tokens / 1000.0) * out_price
+
+
+def _token_count(value: object, fallback: int) -> int:
+    if isinstance(value, (int, float)) and not isinstance(value, bool) and value >= 0:
+        return int(value)
+    return fallback
 
 
 def _urlopen_request(req: urllib.request.Request) -> http.client.HTTPResponse:

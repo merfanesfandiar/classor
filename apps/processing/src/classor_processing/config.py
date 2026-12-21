@@ -33,6 +33,11 @@ class Settings(BaseSettings):
     llm_token_budget_per_user: int = Field(default=0)
     llm_token_budget_per_lecture: int = Field(default=0)
 
+    # Directory for the LLM call cache (empty = in-memory only). Set to a
+    # persistent private directory so a killed generation resumes without
+    # re-paying for completed calls.
+    llm_cache_dir: str = Field(default="")
+
     # Estimated cost per 1,000 tokens, keyed by model name (USD).
     # Example: llm_price_per_1k_tokens='gpt-4o-mini:0.15:0.60'
     # (input_price:output_price per 1k tokens)
