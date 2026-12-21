@@ -1,5 +1,7 @@
 """Boot-time configuration validation. The service refuses to start if invalid."""
 
+from __future__ import annotations
+
 from pydantic import AnyUrl, Field, SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
@@ -17,18 +19,58 @@ class Settings(BaseSettings):
     stt_provider: str = Field(default="fixture")
     stt_model_path: str = Field(default="")
     llm_provider: str = Field(default="fixture")
+    llm_model: str = Field(default="gpt-4o-mini")
     llm_base_url: str = Field(default="")
     llm_api_key: SecretStr = Field(default=SecretStr(""))
+    llm_gateways: str = Field(default="")  # comma-separated base URLs for ordered failover
+    environment: str = Field(default="development")
     audio_retention_days: int = Field(default=0)  # 0 = keep forever
     max_audio_duration_seconds: int = Field(default=10800)  # 3 hours
     max_audio_size_bytes: int = Field(default=2_000_000_000)  # 2 GB
 
+    # Token budgets (0 = unlimited). Enforced per-user and per-lecture during
+    # generation. A clear Persian error is returned when exceeded.
+    llm_token_budget_per_user: int = Field(default=0)
+    llm_token_budget_per_lecture: int = Field(default=0)
+
+    # Estimated cost per 1,000 tokens, keyed by model name (USD).
+    # Example: llm_price_per_1k_tokens='gpt-4o-mini:0.15:0.60'
+    # (input_price:output_price per 1k tokens)
+    llm_price_per_1k_tokens: str = Field(default="")
+
+    def gateways(self) -> list[str]:
+        """Ordered list of LLM gateway base URLs for failover."""
+        return [g.strip() for g in (self.llm_gateways or "").split(",") if g.strip()]
+
+    def price_per_1k_tokens(self, model: str) -> tuple[float, float] | None:
+        """Return (input_price, output_price) per 1k tokens for a model, or None."""
+        for entry in (self.llm_price_per_1k_tokens or "").split(","):
+            entry = entry.strip()
+            if not entry:
+                continue
+            parts = entry.split(":")
+            if len(parts) != 3:
+                continue
+            name, inp, outp = parts
+            if name.strip() == model:
+                try:
+                    return float(inp), float(outp)
+                except ValueError:
+                    return None
+        return None
+
     def validate_provider(self) -> None:
         if self.stt_provider == "fixture" and self.llm_provider == "fixture":
-            pass  # OK in dev
-        # Production safety: fixture STT provider must never run in production
-        # (checked at boot via NODE_ENV equivalent — here via env)
+            return  # dev default, always allowed
+        if self.llm_provider == "openai-compatible" and not self.llm_base_url:
+            raise ValueError("LLM_BASE_URL is required for openai-compatible provider")
+        if self.llm_provider not in ("fixture", "openai-compatible"):
+            raise ValueError(f"Unknown LLM provider: {self.llm_provider}")
+        if self.stt_provider not in ("fixture", "mlx", "cuda"):
+            raise ValueError(f"Unknown STT provider: {self.stt_provider}")
 
 
 def get_settings() -> Settings:
-    return Settings()
+    settings = Settings()
+    settings.validate_provider()
+    return settings

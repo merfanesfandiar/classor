@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import re
 from dataclasses import dataclass
 from difflib import SequenceMatcher
@@ -190,8 +191,20 @@ async def llm_correct(
             user_prompt += f"{seg.text}\n"
 
         try:
-            llm_output = await llm.generate(CORRECTION_SYSTEM_PROMPT, user_prompt)
-            llm_lines = [line.strip() for line in llm_output.strip().split("\n") if line.strip()]
+            correction_schema: dict[str, object] = {
+                "type": "object",
+                "properties": {"lines": {"type": "array", "items": {"type": "string"}}},
+                "required": ["lines"],
+                "additionalProperties": False,
+            }
+            llm_result = await llm.generate_structured(
+                CORRECTION_SYSTEM_PROMPT,
+                user_prompt,
+                schema=correction_schema,
+                temperature=0.0,
+            )
+            llm_data = json.loads(llm_result.content)
+            llm_lines = llm_data["lines"]
 
             if len(llm_lines) != len(window):
                 llm_rejected = True
@@ -221,7 +234,10 @@ async def llm_correct(
             # Apply correction
             for i, seg in enumerate(window_corrected):
                 corrected[window_start + i] = seg
-
+        except (json.JSONDecodeError, KeyError, TypeError, ValueError) as exc:
+            llm_rejected = True
+            rejection_reason = f"LLM output invalid: {exc}"
+            break
         except Exception as e:
             llm_rejected = True
             rejection_reason = str(e)
