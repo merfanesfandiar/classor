@@ -1,7 +1,9 @@
+import { z } from "zod";
 import { handleApi } from "@/server/api/handler";
 import { AppError } from "@/server/api/errors";
-import { authenticateRequest } from "@/server/auth/session";
-import { findLectureById } from "@/server/data/lectures";
+import { noStore, requireUser, uuidParam } from "@/server/notes/http";
+
+const querySchema = z.enum(["raw", "corrected"]);
 
 export async function GET(
   request: Request,
@@ -9,38 +11,34 @@ export async function GET(
 ): Promise<Response> {
   return handleApi(request, async () => {
     const { id } = await params;
-    const context = await authenticateRequest(request);
-    if (!context) throw new AppError("UNAUTHORIZED");
-    const lecture = await findLectureById(id);
-    if (!lecture || lecture.userId !== context.user.id)
-      throw new AppError("UNAUTHORIZED");
+    const lectureId = uuidParam(id);
+    const { scope } = await requireUser(request);
+    const lecture = await scope.lectures.findById(lectureId);
+    if (!lecture) throw new AppError("UNAUTHORIZED");
 
-    const processingUrl =
-      process.env.PROCESSING_INTERNAL_URL ?? "http://localhost:8001";
-    const processingToken = process.env.PROCESSING_INTERNAL_TOKEN ?? "";
-    try {
-      const res = await fetch(
-        `${processingUrl}/internal/jobs/by-lecture/${id}`,
-        {
-          headers: { "X-Internal-Token": processingToken },
-        },
-      );
-      if (!res.ok) {
-        return Response.json(
-          { transcript: null },
-          { headers: { "Cache-Control": "no-store" } },
-        );
-      }
-      const data = (await res.json()) as { transcript: unknown };
-      return Response.json(
-        { transcript: data.transcript },
-        { headers: { "Cache-Control": "no-store" } },
-      );
-    } catch {
-      return Response.json(
-        { transcript: null },
-        { headers: { "Cache-Control": "no-store" } },
-      );
+    const requested = new URL(request.url).searchParams.get("version");
+    const parsed = querySchema.safeParse(requested ?? "corrected");
+    if (!parsed.success) throw new AppError("VALIDATION_FAILED");
+
+    const result = await scope.transcripts.find(lectureId, parsed.data);
+    if (!result) {
+      return noStore({ transcript: null });
     }
+    return noStore({
+      transcript: {
+        id: result.transcript.id,
+        version: result.transcript.version,
+        segments: result.segments.map((segment) => ({
+          id: segment.id,
+          segmentIndex: segment.segmentIndex,
+          startMs: segment.startMs,
+          endMs: segment.endMs,
+          text: segment.text,
+          confidence: segment.confidence,
+          edited: segment.edited,
+          uncertain: segment.uncertain,
+        })),
+      },
+    });
   });
 }

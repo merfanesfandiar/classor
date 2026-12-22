@@ -112,12 +112,15 @@ export default function LectureDetailPage(): React.JSX.Element {
   const [progress, setProgress] = useState(0);
   const [error, setError] = useState<string | null>(null);
 
-  const load = useCallback(async (): Promise<void> => {
+  const loadLecture = useCallback(async (): Promise<void> => {
     const res = await fetch(`/api/v1/lectures/${id}`, { cache: "no-store" });
     if (res.ok) {
       const data = (await res.json()) as { lecture: Lecture };
       setLecture(data.lecture);
     }
+  }, [id]);
+
+  const loadTranscript = useCallback(async (): Promise<void> => {
     const tRes = await fetch(
       `/api/v1/lectures/${id}/transcript?version=${version}`,
       { cache: "no-store" },
@@ -130,22 +133,31 @@ export default function LectureDetailPage(): React.JSX.Element {
 
   useEffect(() => {
     const handle = setTimeout(() => {
-      void load();
+      void loadLecture();
+      void loadTranscript();
     }, 0);
-    const interval = setInterval(() => {
-      if (
-        lecture &&
-        lecture.status !== "ready" &&
-        lecture.status !== "failed"
-      ) {
-        void load();
-      }
-    }, 3000);
     return () => {
       clearTimeout(handle);
+    };
+  }, [loadLecture, loadTranscript]);
+
+  const lectureStatus = lecture?.status;
+  useEffect(() => {
+    if (
+      !lectureStatus ||
+      lectureStatus === "ready" ||
+      lectureStatus === "failed"
+    ) {
+      return;
+    }
+    const interval = setInterval(() => {
+      void loadLecture();
+      void loadTranscript();
+    }, 3000);
+    return () => {
       clearInterval(interval);
     };
-  }, [id, version, lecture, load]);
+  }, [lectureStatus, loadLecture, loadTranscript]);
 
   async function onUpload(file: File): Promise<void> {
     setUploading(true);
@@ -171,7 +183,8 @@ export default function LectureDetailPage(): React.JSX.Element {
         };
         xhr.send(formData);
       });
-      await load();
+      await loadLecture();
+      await loadTranscript();
     } catch (e) {
       setError(e instanceof Error ? e.message : fa.errors.internal);
     } finally {

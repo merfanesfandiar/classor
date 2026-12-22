@@ -37,6 +37,7 @@ import {
 import { PATCH as blockPatch } from "../../app/api/v1/notes/[id]/blocks/[blockId]/route.ts";
 import { POST as sectionPost } from "../../app/api/v1/notes/[id]/sections/[sectionId]/route.ts";
 import { GET as runGet } from "../../app/api/v1/notes/[id]/runs/[runId]/route.ts";
+import { GET as transcriptGet } from "../../app/api/v1/lectures/[id]/transcript/route.ts";
 import { AppError } from "../api/errors.ts";
 
 const mocks = vi.hoisted(() => ({
@@ -715,6 +716,64 @@ describe("section regeneration", () => {
       .from(noteVersions)
       .where(eq(noteVersions.noteId, noteId));
     expect(finalVersions.length).toBe(4);
+  });
+});
+
+describe("lecture transcript GET", () => {
+  it("returns the scoped corrected transcript with ordered segments", async () => {
+    const actor = await makeActor("transcript-reader");
+    const response = await transcriptGet(
+      request(
+        "GET",
+        `/api/v1/lectures/${actor.lectureId}/transcript?version=corrected`,
+        { cookie: actor.cookie },
+      ),
+      { params: Promise.resolve({ id: actor.lectureId }) },
+    );
+    expect(response.status).toBe(200);
+    const payload = (await body(response)) as {
+      transcript: {
+        version: string;
+        segments: Array<{ segmentIndex: number; text: string }>;
+      };
+    };
+    expect(payload.transcript.version).toBe("corrected");
+    expect(payload.transcript.segments.map((s) => s.segmentIndex)).toEqual([
+      0, 1, 2, 3,
+    ]);
+    expect(payload.transcript.segments[0]?.text).toBe(
+      "پشته یک ساختمان دادهٔ LIFO است.",
+    );
+  });
+
+  it("does not expose another user's transcript and rejects unknown versions", async () => {
+    const owner = await makeActor("transcript-owner");
+    const other = await makeActor("transcript-other");
+    const foreign = await transcriptGet(
+      request(
+        "GET",
+        `/api/v1/lectures/${owner.lectureId}/transcript?version=corrected`,
+        { cookie: other.cookie },
+      ),
+      { params: Promise.resolve({ id: owner.lectureId }) },
+    );
+    expect(foreign.status).toBe(401);
+    expect((await body(foreign)).error).toMatchObject({
+      code: "UNAUTHORIZED",
+    });
+
+    const badVersion = await transcriptGet(
+      request(
+        "GET",
+        `/api/v1/lectures/${owner.lectureId}/transcript?version=draft`,
+        { cookie: owner.cookie },
+      ),
+      { params: Promise.resolve({ id: owner.lectureId }) },
+    );
+    expect(badVersion.status).toBe(400);
+    expect((await body(badVersion)).error).toMatchObject({
+      code: "VALIDATION_FAILED",
+    });
   });
 });
 
