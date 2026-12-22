@@ -15,7 +15,11 @@ for app in web processing; do
   fi
 done
 
-docker compose up -d --wait
+# `minio-init` is a one-shot container; including it in `--wait` makes Compose
+# treat its successful exit as a failure. Wait for the long-running services,
+# then run the bucket initializer explicitly.
+docker compose up -d --wait postgres redis minio
+docker compose run --rm minio-init
 
 trap 'kill 0' EXIT
 pnpm --filter @classor/web dev &
