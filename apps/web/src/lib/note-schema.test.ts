@@ -48,4 +48,12 @@ describe("noteDocument schema agreement (Zod mirror)", () => {
     );
     expect(result.success).toBe(false);
   });
+
+  it("accepts an ISO 8601 timestamp with a UTC offset from the processing service", () => {
+    const doc = readJson(`${VALID_DIR}/01-data-structures.json`) as {
+      metadata: { createdAt: string };
+    };
+    doc.metadata.createdAt = "2026-01-01T10:00:00.123456+00:00";
+    expect(noteDocument.safeParse(doc).success).toBe(true);
+  });
 });

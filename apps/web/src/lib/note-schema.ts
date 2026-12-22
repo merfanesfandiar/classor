@@ -319,7 +319,7 @@ const noteMetadata = z.object({
   tokenUsage,
   estimatedCostUsd: z.number().min(0),
   timingsMs: z.record(z.string(), z.number()),
-  createdAt: z.iso.datetime(),
+  createdAt: z.iso.datetime({ offset: true }),
 });
 
 export type NoteMetadata = z.infer<typeof noteMetadata>;
