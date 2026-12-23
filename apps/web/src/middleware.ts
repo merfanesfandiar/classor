@@ -9,6 +9,16 @@ import { NextResponse, type NextRequest } from "next/server";
 export function middleware(request: NextRequest): NextResponse {
   const nonce = Buffer.from(crypto.randomUUID()).toString("base64");
   const isDev = process.env.NODE_ENV === "development";
+  // Browser uploads/playback go directly to the storage origin, never proxied
+  // through Next.js. Only this one configured origin is allowed.
+  const storageOrigin = (() => {
+    try {
+      return new URL(process.env.S3_PUBLIC_ENDPOINT ?? "http://localhost:9000")
+        .origin;
+    } catch {
+      return "http://localhost:9000";
+    }
+  })();
 
   const csp = [
     "default-src 'self'",
@@ -17,7 +27,8 @@ export function middleware(request: NextRequest): NextResponse {
     "style-src 'self' 'unsafe-inline'",
     "font-src 'self'",
     "img-src 'self' data: blob:",
-    `connect-src 'self'${isDev ? " ws: wss:" : ""}`,
+    `connect-src 'self' ${storageOrigin}${isDev ? " ws: wss:" : ""}`,
+    `media-src 'self' blob: ${storageOrigin}`,
     "worker-src 'self'",
     "manifest-src 'self'",
     "object-src 'none'",

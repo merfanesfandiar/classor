@@ -1,100 +1,170 @@
-import { handleApi } from "@/server/api/handler";
-import { authenticateRequest } from "@/server/auth/session";
+import { z } from "zod";
+import { handleApi, parseJsonBody } from "@/server/api/handler";
 import { AppError } from "@/server/api/errors";
-import { findLectureById, updateLectureStatus } from "@/server/data/lectures";
-import { createAudioFile } from "@/server/data/audio";
-import { getS3Client, getBucket, randomStorageKey } from "@/server/storage/s3";
+import { consumeRateLimit } from "@/server/auth/rate-limit";
+import { requireUser, uuidParam } from "@/server/notes/http";
+import { getEnv } from "@/env";
 import {
-  probeAudio,
-  extensionFromFilename,
-  isAllowedExtension,
-} from "@/server/audio/probe";
-import { PutObjectCommand } from "@aws-sdk/client-s3";
-import { fa } from "@/i18n/fa";
+  abortMultipartUpload,
+  createMultipartUpload,
+  listUploadedParts,
+  randomStorageKey,
+} from "@/server/storage/s3";
+import {
+  cleanOriginalFilename,
+  extensionOf,
+  isAllowedAudioExtension,
+  partsCountFor,
+  toAudioSummary,
+} from "@/server/audio/upload";
 
-const MAX_SIZE_BYTES = 2_000_000_000; // 2 GB
+const createUploadSchema = z.object({
+  filename: z.string().min(1).max(400),
+  sizeBytes: z.number().int().positive(),
+});
+
+export async function GET(
+  request: Request,
+  { params }: { params: Promise<{ id: string }> },
+): Promise<Response> {
+  return handleApi(request, async () => {
+    const { id } = await params;
+    const lectureId = uuidParam(id);
+    const { scope } = await requireUser(request);
+    const lecture = await scope.lectures.findById(lectureId);
+    if (!lecture) throw new AppError("UNAUTHORIZED");
+
+    const files = await scope.audio.listForLecture(lectureId);
+    const uploaded = files.find((file) => file.status === "uploaded") ?? null;
+    const pendingRow = await scope.audio.latestPending(lectureId);
+    let pending = null;
+    if (pendingRow && pendingRow.uploadId) {
+      let uploadedParts: number[] = [];
+      try {
+        const parts = await listUploadedParts(
+          pendingRow.storageKey,
+          pendingRow.uploadId,
+        );
+        uploadedParts = parts
+          .map((part) => part.partNumber)
+          .sort((a, b) => a - b);
+      } catch {
+        // MinIO may have expired the multipart state; the client starts over.
+        uploadedParts = [];
+      }
+      pending = {
+        audioFileId: pendingRow.id,
+        originalFilename: pendingRow.originalFilename,
+        sizeBytes: pendingRow.sizeBytes,
+        partSizeBytes: pendingRow.partSizeBytes,
+        partsCount: pendingRow.partsCount,
+        uploadedParts,
+      };
+    }
+
+    const job = await scope.jobs.findForLecture(lectureId);
+    return Response.json(
+      {
+        audio: uploaded ? toAudioSummary(uploaded) : null,
+        pending,
+        job: job
+          ? {
+              id: job.id,
+              status: job.status,
+              stage: job.stage,
+              progressPercent: job.progressPercent,
+              attemptCount: job.attemptCount,
+              maxAttempts: job.maxAttempts,
+              failureCode: job.failureCode,
+              failureReason: job.failureReason,
+              deadLettered: job.deadLetteredAt !== null,
+              updatedAt: job.updatedAt,
+            }
+          : null,
+      },
+      { headers: { "Cache-Control": "no-store" } },
+    );
+  });
+}
 
 export async function POST(
   request: Request,
   { params }: { params: Promise<{ id: string }> },
 ): Promise<Response> {
   return handleApi(request, async () => {
-    const { id: lectureId } = await params;
+    const { id } = await params;
+    const lectureId = uuidParam(id);
+    const { userId, scope } = await requireUser(request);
+    const lecture = await scope.lectures.findById(lectureId);
+    if (!lecture) throw new AppError("UNAUTHORIZED");
 
-    const context = await authenticateRequest(request);
-    if (!context) throw new AppError("UNAUTHORIZED");
-    const userId = context.user.id;
-
-    const lecture = await findLectureById(lectureId);
-    if (!lecture || lecture.userId !== userId)
-      throw new AppError("UNAUTHORIZED");
-
-    const formData = await request.formData();
-    const file = formData.get("file");
-    if (!(file instanceof File)) throw new AppError("VALIDATION_FAILED");
-
-    if (file.size > MAX_SIZE_BYTES) throw new AppError("VALIDATION_FAILED");
-
-    const ext = extensionFromFilename(file.name);
-    if (!isAllowedExtension(ext)) throw new AppError("VALIDATION_FAILED");
-
-    const buffer = Buffer.from(await file.arrayBuffer());
-    let probe: Awaited<ReturnType<typeof probeAudio>>;
-    try {
-      probe = await probeAudio(buffer);
-    } catch (error) {
-      const reason =
-        error instanceof Error ? error.message : "corrupt_or_not_audio";
-      throw new AppError("VALIDATION_FAILED", {
-        file:
-          reason === "too_long" ? fa.errors.tooLong : fa.errors.invalidAudio,
-      });
+    const input = await parseJsonBody(request, createUploadSchema);
+    const env = getEnv();
+    const filename = cleanOriginalFilename(input.filename);
+    const extension = extensionOf(filename);
+    if (!isAllowedAudioExtension(extension)) {
+      throw new AppError("INVALID_AUDIO");
+    }
+    if (input.sizeBytes > env.UPLOAD_MAX_SIZE_BYTES) {
+      throw new AppError("AUDIO_TOO_LARGE");
+    }
+    const partsCount = partsCountFor(
+      input.sizeBytes,
+      env.UPLOAD_PART_SIZE_BYTES,
+    );
+    if (partsCount < 1 || partsCount > 10_000) {
+      throw new AppError("AUDIO_TOO_LARGE");
     }
 
-    const storageKey = randomStorageKey(lectureId, ext);
-    const client = getS3Client();
-    await client.send(
-      new PutObjectCommand({
-        Bucket: getBucket(),
-        Key: storageKey,
-        Body: buffer,
-        ContentType: file.type || "audio/mpeg",
-      }),
-    );
+    const existingUploaded = await scope.audio.findForLecture(lectureId);
+    if (existingUploaded) throw new AppError("AUDIO_ALREADY_UPLOADED");
 
-    const audioFile = await createAudioFile(
-      lectureId,
+    const rateLimit = await consumeRateLimit(
+      `upload-intent:${userId}`,
+      env.UPLOAD_RATE_LIMIT_PER_HOUR,
+      60 * 60,
+    );
+    if (!rateLimit.allowed) throw new AppError("RATE_LIMITED");
+    const pendingCount = await scope.audio.countPending();
+    if (pendingCount >= env.UPLOAD_MAX_CONCURRENT) {
+      throw new AppError("UPLOAD_LIMIT_REACHED");
+    }
+
+    const storageKey = randomStorageKey(lectureId, extension);
+    const uploadId = await createMultipartUpload(
       storageKey,
-      file.size,
-      file.name,
-      file.type,
-      probe.durationMs,
+      "application/octet-stream",
     );
-    await updateLectureStatus(lectureId, "uploaded", probe.durationMs);
-
-    // Trigger processing job
-    const processingUrl =
-      process.env.PROCESSING_INTERNAL_URL ?? "http://localhost:8001";
-    const processingToken = process.env.PROCESSING_INTERNAL_TOKEN ?? "";
+    let audioFile;
     try {
-      await fetch(`${processingUrl}/internal/jobs`, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          "X-Internal-Token": processingToken,
-        },
-        body: JSON.stringify({
-          lecture_session_id: lectureId,
-          audio_path: storageKey,
-        }),
+      audioFile = await scope.audio.createPending({
+        lectureSessionId: lectureId,
+        storageKey,
+        originalFilename: filename,
+        mimeType: "application/octet-stream",
+        sizeBytes: input.sizeBytes,
+        uploadId,
+        partSizeBytes: env.UPLOAD_PART_SIZE_BYTES,
+        partsCount,
       });
-    } catch {
-      // Job creation failure is non-fatal; the lecture is uploaded.
+    } catch (error) {
+      await abortMultipartUpload(storageKey, uploadId);
+      throw error;
+    }
+    if (!audioFile) {
+      await abortMultipartUpload(storageKey, uploadId);
+      throw new AppError("UNAUTHORIZED");
     }
 
     return Response.json(
-      { audioFileId: audioFile.id, durationMs: probe.durationMs },
-      { headers: { "Cache-Control": "no-store" } },
+      {
+        upload: {
+          audioFileId: audioFile.id,
+          partSizeBytes: audioFile.partSizeBytes,
+          partsCount: audioFile.partsCount,
+        },
+      },
+      { status: 201, headers: { "Cache-Control": "no-store" } },
     );
   });
 }

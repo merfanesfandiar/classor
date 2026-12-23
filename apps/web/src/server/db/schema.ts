@@ -7,6 +7,7 @@ import {
   real,
   text,
   timestamp,
+  uniqueIndex,
   uuid,
 } from "drizzle-orm/pg-core";
 
@@ -96,12 +97,17 @@ export const lectureSessions = appSchema.table(
     status: text("status").notNull().default("uploaded"),
     durationMs: integer("duration_ms"),
     audioRetention: text("audio_retention").notNull().default("keep"),
+    // Nullable because "keep" never expires; a future cleanup job removes the
+    // objects and stamps audioDeletedAt when this instant passes.
+    audioDeleteAfter: timestamp("audio_delete_after", { withTimezone: true }),
+    audioDeletedAt: timestamp("audio_deleted_at", { withTimezone: true }),
     ...timestamps,
   },
   (table) => [
     index("lecture_sessions_user_id_idx").on(table.userId),
     index("lecture_sessions_course_id_idx").on(table.courseId),
     index("lecture_sessions_status_idx").on(table.status),
+    index("lecture_sessions_audio_delete_after_idx").on(table.audioDeleteAfter),
   ],
 );
 
@@ -118,10 +124,19 @@ export const audioFiles = appSchema.table(
     sizeBytes: integer("size_bytes").notNull(),
     durationMs: integer("duration_ms"),
     checksum: text("checksum"),
+    // A row is created when a multipart upload starts, then marked uploaded
+    // only after MinIO completes it and ffprobe accepts the content.
+    status: text("status").notNull().default("pending"),
+    uploadId: text("upload_id"),
+    partSizeBytes: integer("part_size_bytes"),
+    partsCount: integer("parts_count"),
+    uploadedAt: timestamp("uploaded_at", { withTimezone: true }),
     ...timestamps,
   },
   (table) => [
     index("audio_files_lecture_session_id_idx").on(table.lectureSessionId),
+    uniqueIndex("audio_files_storage_key_unique").on(table.storageKey),
+    index("audio_files_upload_id_idx").on(table.uploadId),
   ],
 );
 
@@ -139,13 +154,20 @@ export const processingJobs = appSchema.table(
     maxAttempts: integer("max_attempts").notNull().default(3),
     failureReason: text("failure_reason"),
     failureDetail: text("failure_detail"),
+    failureCode: text("failure_code"),
     checkpoint: jsonb("checkpoint"),
+    cancelRequestedAt: timestamp("cancel_requested_at", { withTimezone: true }),
+    deadLetteredAt: timestamp("dead_lettered_at", { withTimezone: true }),
+    lockedAt: timestamp("locked_at", { withTimezone: true }),
+    workerId: text("worker_id"),
     startedAt: timestamp("started_at", { withTimezone: true }),
     finishedAt: timestamp("finished_at", { withTimezone: true }),
     ...timestamps,
   },
   (table) => [
-    index("processing_jobs_lecture_session_id_idx").on(table.lectureSessionId),
+    uniqueIndex("processing_jobs_lecture_session_id_unique").on(
+      table.lectureSessionId,
+    ),
     index("processing_jobs_status_idx").on(table.status),
   ],
 );
@@ -164,7 +186,10 @@ export const transcripts = appSchema.table(
   },
   (table) => [
     index("transcripts_lecture_session_id_idx").on(table.lectureSessionId),
-    index("transcripts_version_idx").on(table.lectureSessionId, table.version),
+    uniqueIndex("transcripts_lecture_version_unique").on(
+      table.lectureSessionId,
+      table.version,
+    ),
   ],
 );
 
@@ -187,6 +212,10 @@ export const transcriptSegments = appSchema.table(
   (table) => [
     index("transcript_segments_transcript_id_idx").on(table.transcriptId),
     index("transcript_segments_time_idx").on(table.transcriptId, table.startMs),
+    uniqueIndex("transcript_segments_transcript_index_unique").on(
+      table.transcriptId,
+      table.segmentIndex,
+    ),
   ],
 );
 
@@ -201,7 +230,13 @@ export const glossaryTerms = appSchema.table(
     misTranscriptions: jsonb("mis_transcriptions").notNull().default([]),
     ...timestamps,
   },
-  (table) => [index("glossary_terms_course_id_idx").on(table.courseId)],
+  (table) => [
+    index("glossary_terms_course_id_idx").on(table.courseId),
+    uniqueIndex("glossary_terms_course_canonical_unique").on(
+      table.courseId,
+      table.canonical,
+    ),
+  ],
 );
 
 export type User = typeof users.$inferSelect;

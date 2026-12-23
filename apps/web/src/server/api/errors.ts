@@ -22,6 +22,16 @@ export const ERROR_CODES = {
   PROCESSING_UNAVAILABLE: "PROCESSING_UNAVAILABLE",
   NOTE_GENERATION_FAILED: "NOTE_GENERATION_FAILED",
   CONSENT_REQUIRED: "CONSENT_REQUIRED",
+  INVALID_AUDIO: "INVALID_AUDIO",
+  AUDIO_TOO_LARGE: "AUDIO_TOO_LARGE",
+  AUDIO_TOO_LONG: "AUDIO_TOO_LONG",
+  UPLOAD_LIMIT_REACHED: "UPLOAD_LIMIT_REACHED",
+  AUDIO_ALREADY_UPLOADED: "AUDIO_ALREADY_UPLOADED",
+  JOB_NOT_RETRYABLE: "JOB_NOT_RETRYABLE",
+  AUDIO_NOT_FOUND: "AUDIO_NOT_FOUND",
+  UPLOAD_NOT_FOUND: "UPLOAD_NOT_FOUND",
+  GLOSSARY_TERM_EXISTS: "GLOSSARY_TERM_EXISTS",
+  SEGMENT_NOT_FOUND: "SEGMENT_NOT_FOUND",
 } as const;
 
 export type ErrorCode = (typeof ERROR_CODES)[keyof typeof ERROR_CODES];
@@ -47,6 +57,16 @@ const PUBLIC_MESSAGES: Record<ErrorCode, string> = {
   PROCESSING_UNAVAILABLE: fa.notes.errors.processingUnavailable,
   NOTE_GENERATION_FAILED: fa.notes.errors.generationFailed,
   CONSENT_REQUIRED: fa.notes.privacyConsentRequired,
+  INVALID_AUDIO: fa.errors.invalidAudio,
+  AUDIO_TOO_LARGE: fa.errors.audioTooLarge,
+  AUDIO_TOO_LONG: fa.errors.tooLong,
+  UPLOAD_LIMIT_REACHED: fa.errors.uploadLimit,
+  AUDIO_ALREADY_UPLOADED: fa.errors.audioAlreadyUploaded,
+  JOB_NOT_RETRYABLE: fa.errors.jobNotRetryable,
+  AUDIO_NOT_FOUND: fa.errors.invalidAudio,
+  UPLOAD_NOT_FOUND: fa.errors.uploadNotFound,
+  GLOSSARY_TERM_EXISTS: fa.glossary.exists,
+  SEGMENT_NOT_FOUND: fa.transcript.segmentNotFound,
 };
 
 const STATUS_BY_CODE: Record<ErrorCode, number> = {
@@ -70,6 +90,16 @@ const STATUS_BY_CODE: Record<ErrorCode, number> = {
   PROCESSING_UNAVAILABLE: 503,
   NOTE_GENERATION_FAILED: 422,
   CONSENT_REQUIRED: 400,
+  INVALID_AUDIO: 422,
+  AUDIO_TOO_LARGE: 413,
+  AUDIO_TOO_LONG: 422,
+  UPLOAD_LIMIT_REACHED: 429,
+  AUDIO_ALREADY_UPLOADED: 409,
+  JOB_NOT_RETRYABLE: 409,
+  AUDIO_NOT_FOUND: 404,
+  UPLOAD_NOT_FOUND: 404,
+  GLOSSARY_TERM_EXISTS: 409,
+  SEGMENT_NOT_FOUND: 404,
 };
 
 export class AppError extends Error {

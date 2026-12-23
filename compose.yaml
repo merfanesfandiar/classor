@@ -44,6 +44,8 @@ services:
     environment:
       MINIO_ROOT_USER: classor_dev_only
       MINIO_ROOT_PASSWORD: classor_dev_only_secret
+      # Browsers upload directly to storage with presigned multipart URLs.
+      MINIO_API_CORS_ALLOW_ORIGIN: http://localhost:3000
     ports:
       - "127.0.0.1:9000:9000"
       - "127.0.0.1:9001:9001"

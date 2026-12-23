@@ -173,6 +173,44 @@ export async function generateNoteViaProcessing(
   return parsed.data;
 }
 
+export interface EnqueueLectureJobInput {
+  jobId: string;
+  lectureSessionId: string;
+  audioStorageKey: string;
+}
+
+/**
+ * Ask the processing service to enqueue a lecture transcription job. The
+ * audio is already durable in MinIO and the job row is durable in Postgres;
+ * a failed enqueue is recoverable via the retry endpoint.
+ */
+export async function enqueueLectureJob(
+  input: EnqueueLectureJobInput,
+): Promise<{ queued: boolean }> {
+  const env = getEnv();
+  try {
+    const response = await fetch(
+      `${env.PROCESSING_INTERNAL_URL}/internal/jobs`,
+      {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "X-Internal-Token": env.PROCESSING_INTERNAL_TOKEN,
+        },
+        body: JSON.stringify({
+          job_id: input.jobId,
+          lecture_session_id: input.lectureSessionId,
+          audio_storage_key: input.audioStorageKey,
+        }),
+        signal: AbortSignal.timeout(10_000),
+      },
+    );
+    return { queued: response.ok };
+  } catch {
+    return { queued: false };
+  }
+}
+
 export async function regenerateSectionViaProcessing(
   input: RegenerateSectionInput,
 ): Promise<GeneratedSection> {
