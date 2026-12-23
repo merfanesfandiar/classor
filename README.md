@@ -189,6 +189,7 @@ Auth0/Clerk, Vercel-only features, or cloud error tracking are used at runtime.
 - **pnpm ≥ 12** (`npm install -g pnpm`)
 - **uv** (Python package manager)
 - **Docker** with Compose
+- **ffmpeg** with `ffprobe` on `PATH` — upload content validation and audio normalization
 - Python 3.13 (managed by `uv`)
 - Optional: Apple Silicon for the MLX STT provider; an NVIDIA GPU for the untested CUDA provider
 

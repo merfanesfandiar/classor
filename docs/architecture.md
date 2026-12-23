@@ -205,7 +205,10 @@ Whiteboard OCR, embeddings/pgvector and push notifications remain future work.
 3. **Complete + content validation** — `POST /api/v1/lectures/{id}/audio/{audioFileId}/complete`
    checks part count and total size, completes the multipart upload, downloads the object and
    validates it **by content** with `ffprobe` (audio stream present, valid positive duration,
-   duration limit). Invalid/corrupt uploads are deleted and the pending row removed. On success the
+   duration limit). Container-header duration is preferred; when a container has no header
+   duration (browser `MediaRecorder` WebM), duration is derived from packet timestamps with
+   early stop past the configured limit. Invalid/corrupt uploads are deleted and the pending row
+   removed. On success the
    audio row becomes `uploaded`, the lecture gets its duration, a `processing_jobs` row is created
    (or reset), and the web app calls processing `POST /internal/jobs` with only ids + storage key.
 4. **Queue** — processing validates the payload (Pydantic) and enqueues Celery task
@@ -328,7 +331,9 @@ Implemented in Phase 2 (audio upload + transcript pipeline):
   is accepted.
 - Audio is uploaded direct-to-MinIO using presigned multipart URLs against the configured
   `S3_PUBLIC_ENDPOINT`; it is never proxied through Next.js bodies. Storage keys are randomized.
-  The CSP `connect-src`/`media-src` allows exactly that one configured storage origin (no wildcard,
+  Content validation accepts header durations, and falls back to streaming packet timestamps for
+  headerless containers such as `MediaRecorder` WebM (the scan stops early once the configured
+  duration limit is exceeded). The CSP `connect-src`/`media-src` allows exactly that one configured storage origin (no wildcard,
   no third-party origins), and `X-Frame-Options`, `nosniff`, referrer policy and permissions policy
   stay on every response.
 - Playback uses short-lived signed URLs (`AUDIO_URL_TTL_SECONDS`, default 300 s) issued only after
@@ -376,7 +381,9 @@ Implemented in Phase 1:
   (real Postgres + Redis + MinIO) cover upload intents/limits, multipart complete content
   validation, upload attack paths, job state machine, cancel/retry/delete, internal-token rejection,
   raw transcript immutability and cross-user ownership denial; unit tests cover upload helpers,
-  Persian format helpers, glossary text parsing and the eval/formatters.
+  Persian format helpers, glossary text parsing and the eval/formatters, plus the audio content
+  probe against real ffmpeg/ffprobe output (header duration, headerless streamed WebM via packet
+  timestamps, and corrupt content rejection).
 - **STT evaluation:** `pnpm stt:eval` measures WER, CER, technical-term accuracy, RTF and a
   side-by-side diff against optional reference transcripts; fixture runs are zero-network and
   deterministic (§16).
