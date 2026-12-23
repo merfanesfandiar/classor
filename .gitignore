@@ -27,8 +27,9 @@ __pycache__/
 .env.*
 !.env.example
 
-# Local data (docker volumes are named, but keep local mounts out)
-data/
+# Local data (docker volumes are named, but keep local mounts out).
+# Anchored: unanchored `data/` also ignored apps/web/src/server/data.
+/data/
 *.log
 
 # OS / editor
@@ -38,3 +39,6 @@ Thumbs.db
 .vscode/*
 !.vscode/extensions.json
 !.vscode/settings.json
+
+# Local model weights (downloaded by apps/processing/scripts/fetch-stt-model)
+models/
