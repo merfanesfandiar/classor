@@ -1,0 +1,33 @@
+#!/usr/bin/env bash
+# Download STT model weights into a local cache directory (never committed).
+#
+# Usage: apps/processing/scripts/fetch-stt-model [repo_id] [dest_dir]
+# Defaults: mlx-community/whisper-large-v3-turbo -> ~/.cache/classor/models/<name>
+# Model weights are large (whisper-small ~460 MB, large-v3 ~3 GB); the download
+# is resumable and uses the Hugging Face Hub cache when available.
+set -euo pipefail
+
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)"
+REPO="${1:-mlx-community/whisper-large-v3-turbo}"
+NAME="${REPO##*/}"
+DEST="${2:-$HOME/.cache/classor/models/$NAME}"
+
+mkdir -p "$DEST"
+echo "Fetching $REPO -> $DEST"
+
+uv run --project "$ROOT/apps/processing" python - "$REPO" "$DEST" <<'PY'
+from __future__ import annotations
+
+import sys
+from pathlib import Path
+
+from huggingface_hub import snapshot_download
+
+repo_id, dest = sys.argv[1], sys.argv[2]
+path = snapshot_download(
+    repo_id=repo_id,
+    local_dir=dest,
+    allow_patterns=["*.json", "*.txt", "*.safetensors", "*.npz"],
+)
+print(Path(path).resolve())
+PY

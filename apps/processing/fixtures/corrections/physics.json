@@ -1,0 +1,35 @@
+{
+  "name": "physics",
+  "description": "فیزیک ۱: قوانین نیوتن و انرژی جنبشی",
+  "glossary": [
+    ["انرژی جنبشی", ["انرژی جنببي", "انرژی جنببی"]],
+    ["نیوتن", ["نیوتون"]],
+    ["شتاب", ["شتاب"]]
+  ],
+  "segments": [
+    {
+      "start_ms": 0,
+      "end_ms": 6500,
+      "text": "قانون دوم نیوتون: F برابر m ضربدر a است.",
+      "confidence": 0.92,
+      "expected": "قانون دوم نیوتن: F برابر m ضربدر a است.",
+      "expected_uncertain": false
+    },
+    {
+      "start_ms": 6500,
+      "end_ms": 13000,
+      "text": "انرژي جنببي جسم برابر يك دوم m v squared است.",
+      "confidence": 0.8,
+      "expected": "انرژی جنبشی جسم برابر یک دوم m v squared است.",
+      "expected_uncertain": false
+    },
+    {
+      "start_ms": 13000,
+      "end_ms": 18500,
+      "text": "شتاب برابر تغيير سرعت تقسيم بر زمان است.",
+      "confidence": 0.58,
+      "expected": "شتاب برابر تغییر سرعت تقسیم بر زمان است.",
+      "expected_uncertain": true
+    }
+  ]
+}

@@ -34,19 +34,15 @@ logger = logging.getLogger("classor_processing")
 
 
 class CreateJobRequest(BaseModel):
-    lecture_session_id: str
-    audio_path: str
-    glossary: list[tuple[str, list[str]]] = []
+    job_id: str = Field(min_length=1, max_length=200)
+    lecture_session_id: str = Field(min_length=1, max_length=200)
+    audio_storage_key: str = Field(default="", max_length=500)
 
 
 class JobResponse(BaseModel):
     id: str
     lecture_session_id: str
     status: str
-    stage: str | None = None
-    progress_percent: int = 0
-    attempt_count: int = 0
-    failure_reason: str | None = None
 
 
 class SegmentInput(BaseModel):
@@ -217,34 +213,22 @@ def create_app() -> FastAPI:
         x_internal_token: str | None = Header(default=None, alias="X-Internal-Token"),
     ) -> JobResponse:
         _check_token(x_internal_token)
-        import uuid
+        from classor_processing.tasks import EnqueueError, enqueue_job
 
-        job_id = str(uuid.uuid4())
+        try:
+            enqueue_job(req.job_id)
+        except EnqueueError as exc:
+            logger.warning("enqueue failed for job=%s", req.job_id)
+            raise HTTPException(
+                status_code=503,
+                detail={"code": "PROCESSING_UNAVAILABLE"},
+            ) from exc
+        logger.info("job enqueued: job=%s", req.job_id)
         return JobResponse(
-            id=job_id,
+            id=req.job_id,
             lecture_session_id=req.lecture_session_id,
             status=JobStatus.UPLOADED.value,
         )
-
-    @app.get("/internal/jobs/{job_id}", response_model=JobResponse)
-    async def get_job(
-        job_id: str,
-        x_internal_token: str | None = Header(default=None, alias="X-Internal-Token"),
-    ) -> JobResponse:
-        _check_token(x_internal_token)
-        return JobResponse(
-            id=job_id,
-            lecture_session_id="unknown",
-            status=JobStatus.UPLOADED.value,
-        )
-
-    @app.get("/internal/jobs/by-lecture/{lecture_session_id}")
-    async def get_job_by_lecture(
-        lecture_session_id: str,
-        x_internal_token: str | None = Header(default=None, alias="X-Internal-Token"),
-    ) -> dict[str, object]:
-        _check_token(x_internal_token)
-        return {"job": None, "transcript": None}
 
     @app.post("/internal/notes/generate", response_model=GenerateNoteResponse)
     async def generate_note(

@@ -16,8 +16,16 @@ class Settings(BaseSettings):
     s3_access_key: str = Field(min_length=1)
     s3_secret_key: SecretStr
     internal_token: SecretStr = Field(min_length=32)
+    # Web app internal origin used by workers for job claims, checkpoints,
+    # transcript persistence and completion callbacks.
+    web_internal_url: AnyUrl = AnyUrl("http://localhost:3000")
     stt_provider: str = Field(default="fixture")
     stt_model_path: str = Field(default="")
+    stt_language: str = Field(default="fa")
+    stt_fixtures_dir: str = Field(default="")
+    chunk_seconds: int = Field(default=30, ge=5, le=120)
+    chunk_overlap_seconds: int = Field(default=2, ge=0, le=10)
+    retry_backoff_seconds: int = Field(default=10, ge=0)
     llm_provider: str = Field(default="fixture")
     llm_model: str = Field(default="gpt-4o-mini")
     llm_base_url: str = Field(default="")
@@ -65,14 +73,17 @@ class Settings(BaseSettings):
         return None
 
     def validate_provider(self) -> None:
-        if self.stt_provider == "fixture" and self.llm_provider == "fixture":
-            return  # dev default, always allowed
-        if self.llm_provider == "openai-compatible" and not self.llm_base_url:
-            raise ValueError("LLM_BASE_URL is required for openai-compatible provider")
         if self.llm_provider not in ("fixture", "openai-compatible"):
             raise ValueError(f"Unknown LLM provider: {self.llm_provider}")
         if self.stt_provider not in ("fixture", "mlx", "cuda"):
             raise ValueError(f"Unknown STT provider: {self.stt_provider}")
+        if self.environment == "production":
+            if self.stt_provider == "fixture":
+                raise ValueError("Fixture STT provider must never run in production")
+            if self.llm_provider == "fixture":
+                raise ValueError("Fixture LLM provider must never run in production")
+        if self.llm_provider == "openai-compatible" and not self.llm_base_url:
+            raise ValueError("LLM_BASE_URL is required for openai-compatible provider")
 
 
 def get_settings() -> Settings:

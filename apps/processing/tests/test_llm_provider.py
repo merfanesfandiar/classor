@@ -247,7 +247,7 @@ def test_fixture_provider_refuses_production(monkeypatch: pytest.MonkeyPatch) ->
     monkeypatch.setenv("PROCESSING_LLM_PROVIDER", "fixture")
     monkeypatch.setenv("PROCESSING_STT_PROVIDER", "fixture")
     monkeypatch.setenv("PROCESSING_ENVIRONMENT", "production")
-    with pytest.raises(LlmProviderError):
+    with pytest.raises(ValueError, match="Fixture"):
         get_llm_provider()
 
 

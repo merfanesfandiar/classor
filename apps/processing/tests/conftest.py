@@ -12,6 +12,7 @@ VALID_ENV = {
     "PROCESSING_S3_ACCESS_KEY": "classor_dev_only",
     "PROCESSING_S3_SECRET_KEY": "classor_dev_only_secret",
     "PROCESSING_INTERNAL_TOKEN": "dev-only-internal-token-change-me-0123456789",
+    "PROCESSING_WEB_INTERNAL_URL": "http://localhost:3000",
 }
 
 

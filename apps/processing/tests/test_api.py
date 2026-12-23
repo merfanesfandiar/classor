@@ -180,3 +180,49 @@ def test_logs_never_contain_transcript_or_output(
     assert lecture_text not in joined
     assert "Topic:" not in joined
     assert "blocks=" in joined
+
+
+def test_enqueue_job_requires_valid_payload_and_token() -> None:
+    with TestClient(create_app()) as client:
+        unauthorized = client.post(
+            "/internal/jobs",
+            json={"job_id": "j1", "lecture_session_id": "l1"},
+        )
+        assert unauthorized.status_code == 403
+        missing_job = client.post("/internal/jobs", json={}, headers=_headers())
+        assert missing_job.status_code == 422
+
+
+def test_enqueue_job_calls_celery_and_maps_broker_failure(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    import classor_processing.tasks as tasks
+
+    enqueued: list[str] = []
+    monkeypatch.setattr(tasks, "enqueue_job", lambda job_id: enqueued.append(job_id))
+    with TestClient(create_app()) as client:
+        response = client.post(
+            "/internal/jobs",
+            json={
+                "job_id": "job-abc",
+                "lecture_session_id": "lec-1",
+                "audio_storage_key": "lectures/lec-1/a.m4a",
+            },
+            headers=_headers(),
+        )
+    assert response.status_code == 200
+    assert response.json()["id"] == "job-abc"
+    assert enqueued == ["job-abc"]
+
+    def fail(_job_id: str) -> None:
+        raise tasks.EnqueueError("broker down")
+
+    monkeypatch.setattr(tasks, "enqueue_job", fail)
+    with TestClient(create_app()) as client:
+        failed = client.post(
+            "/internal/jobs",
+            json={"job_id": "job-abc", "lecture_session_id": "lec-1"},
+            headers=_headers(),
+        )
+    assert failed.status_code == 503
+    assert failed.json() == {"detail": {"code": "PROCESSING_UNAVAILABLE"}}

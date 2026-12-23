@@ -35,7 +35,13 @@ src = ["src"]
 select = ["E", "F", "W", "I", "UP", "B", "ANN", "S", "C4", "RET"]
 
 [tool.ruff.lint.per-file-ignores]
-"tests/**" = ["S101"]
+"tests/**" = [
+    "S101",
+    # S603/S607: tests invoke local ffmpeg/ffprobe with internally built argv
+    # to synthesize short audio fixtures; no external input reaches the command.
+    "S603",
+    "S607",
+]
 "src/classor_processing/pipeline/corrector.py" = ["E501"]
 "src/classor_processing/providers/llm.py" = [
     # S310: urlopen is used only against validated http(s) gateway URLs.
@@ -43,11 +49,27 @@ select = ["E", "F", "W", "I", "UP", "B", "ANN", "S", "C4", "RET"]
     # S311: random.uniform is used for backoff jitter, not cryptography.
     "S311",
 ]
+"src/classor_processing/worker/web_client.py" = [
+    # S310: urllib is used only against the configured internal web origin and
+    # short-lived signed object-storage URLs (http/https on the private network).
+    "S310",
+]
 
 [tool.mypy]
 python_version = "3.13"
 strict = true
 plugins = ["pydantic.mypy"]
+
+[[tool.mypy.overrides]]
+# Celery ships no type stubs. Only the task decorator is untyped; task bodies
+# call our strictly typed worker functions, and the boundary types live in
+# pipeline_worker.WorkerOutcome.
+module = ["celery", "celery.*"]
+ignore_missing_imports = true
+
+[[tool.mypy.overrides]]
+module = ["classor_processing.tasks"]
+disallow_untyped_decorators = false
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

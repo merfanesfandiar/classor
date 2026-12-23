@@ -1,15 +1,36 @@
-"""Speech-to-text provider interface and implementations."""
+"""Speech-to-text provider interface and implementations.
+
+All providers return ordered, timestamped segments (milliseconds), an optional
+per-segment confidence in [0, 1], and the detected language. Selection is
+configuration only; the pipeline never branches on a provider name.
+"""
 
 from __future__ import annotations
 
 import asyncio
+import importlib
 import json
+import math
 import os
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Protocol
 
 from classor_processing.config import get_settings
+
+DEFAULT_FIXTURES_DIR = Path(__file__).resolve().parents[3] / "fixtures" / "stt"
+
+# Synthetic lecture lines used when no named fixture matches the audio. They
+# deliberately include technical terms and typical recognition mistakes so the
+# fixture pipeline exercises correction as well as chunk merging.
+SYNTHETIC_LINES: tuple[str, ...] = (
+    "سلام. امروز دربارهٔ الگوریتم‌های مرتب‌سازی صحبت می‌کنیم.",
+    "مرتب‌سازی سریع یا Quick Sort در حالت میانگین پیچیدگی O of n log n دارد.",
+    "در بدترین حالت پیچیدگی زمانی آن O of n squared می‌شود.",
+    "پشته یک ساختمان دادهٔ LIFO است و عملیات push و pop دارد.",
+    "درخت دودویی جستجو برای ذخیرهٔ کلیدها استفاده می‌شود.",
+    "جستجوی دودویی فقط روی آرایهٔ مرتب کار می‌کند.",
+)
 
 
 @dataclass
@@ -22,6 +43,8 @@ class Segment:
     # Original position in the stored transcript. Section regeneration uses
     # this so source references still point at real transcript segments.
     original_index: int | None = None
+    # Low-confidence or explicitly flagged segments are highlighted in the UI.
+    uncertain: bool = False
 
 
 @dataclass
@@ -43,6 +66,15 @@ class SpeechToTextProvider(Protocol):
     ) -> TranscriptionResult: ...
 
 
+def _confidence_from_logprob(value: object) -> float | None:
+    if not isinstance(value, int | float):
+        return None
+    if not math.isfinite(float(value)):
+        return None
+    # avg_logprob is <= 0; exp maps it to a 0..1 confidence.
+    return max(0.0, min(1.0, math.exp(float(value))))
+
+
 # ---- Fixture provider ----
 
 
@@ -50,15 +82,25 @@ class FixtureProvider:
     """Deterministic canned transcripts for CI and development.
 
     Reads JSON files from a fixtures directory. Simulates latency and specific
-    failures (timeout, empty, corrupt) based on filename patterns.
+    failures (timeout, empty, corrupt) based on filename patterns. Refused in
+    production by config validation.
     """
 
     def __init__(self, fixtures_dir: str | None = None, simulate_latency_ms: int = 0) -> None:
-        self.fixtures_dir = Path(
-            fixtures_dir or os.environ.get("STT_FIXTURES_DIR", "/tmp/stt-fixtures")  # noqa: S108
-        )
+        settings_dir = get_settings().stt_fixtures_dir
+        configured = fixtures_dir or settings_dir or os.environ.get("STT_FIXTURES_DIR", "")
+        self.fixtures_dir = Path(configured) if configured else DEFAULT_FIXTURES_DIR
         self.simulate_latency_ms = simulate_latency_ms
         self.provider_name = "fixture"
+
+    def _duration_ms(self, audio_path: str) -> int:
+        from classor_processing.pipeline.audio import get_audio_duration_ms
+
+        try:
+            duration = get_audio_duration_ms(audio_path)
+        except Exception:
+            duration = 5_000
+        return max(1_000, duration)
 
     async def transcribe(
         self,
@@ -68,10 +110,10 @@ class FixtureProvider:
         glossary: list[str] | None = None,
         word_timestamps: bool = False,
     ) -> TranscriptionResult:
+        del glossary, word_timestamps
         if self.simulate_latency_ms > 0:
             await asyncio.sleep(self.simulate_latency_ms / 1000.0)
 
-        # Simulate failures based on filename
         basename = Path(audio_path).name.lower()
         if "timeout" in basename:
             await asyncio.sleep(100)
@@ -81,37 +123,47 @@ class FixtureProvider:
         if "corrupt" in basename:
             raise ValueError("Simulated corrupt audio")
 
-        # Load fixture
         fixture_path = self.fixtures_dir / (Path(audio_path).stem + ".json")
         if not fixture_path.exists():
-            # Generate a minimal deterministic transcript
-            return TranscriptionResult(
-                segments=[
+            duration_ms = self._duration_ms(audio_path)
+            step_ms = 5_000
+            count = max(1, math.ceil(duration_ms / step_ms))
+            synthetic: list[Segment] = []
+            for index in range(count):
+                start = index * step_ms
+                end = min(duration_ms, start + step_ms)
+                if end <= start:
+                    break
+                synthetic.append(
                     Segment(
-                        start_ms=0,
-                        end_ms=5000,
-                        text="متن آزمایشی ضبط شده.",
+                        start_ms=start,
+                        end_ms=end,
+                        text=SYNTHETIC_LINES[index % len(SYNTHETIC_LINES)],
                         confidence=0.9,
                         language=language,
                     )
-                ],
+                )
+            return TranscriptionResult(
+                segments=synthetic,
                 language=language,
                 provider=self.provider_name,
             )
 
-        data = json.loads(fixture_path.read_text())
+        data = json.loads(fixture_path.read_text(encoding="utf-8"))
         segments = [
             Segment(
-                start_ms=s["start_ms"],
-                end_ms=s["end_ms"],
-                text=s["text"],
-                confidence=s.get("confidence", 0.9),
-                language=s.get("language", language),
+                start_ms=int(s["start_ms"]),
+                end_ms=int(s["end_ms"]),
+                text=str(s["text"]),
+                confidence=(float(s["confidence"]) if s.get("confidence") is not None else None),
+                language=str(s.get("language", language)),
             )
             for s in data.get("segments", [])
         ]
         return TranscriptionResult(
-            segments=segments, language=data.get("language", language), provider=self.provider_name
+            segments=segments,
+            language=str(data.get("language", language)),
+            provider=self.provider_name,
         )
 
 
@@ -121,11 +173,12 @@ class FixtureProvider:
 class MlxProvider:
     """Runs Whisper via mlx-whisper on Apple Silicon.
 
-    Requires mlx-whisper installed. Model path is a Hugging Face repo ID
-    or local path. Untested on models other than the standard Whisper large-v3.
+    Model path is a Hugging Face repo ID (downloaded by
+    apps/processing/scripts/fetch-stt-model) or a local directory. Requires
+    mlx-whisper installed.
     """
 
-    def __init__(self, model_path: str = "mlx-community/whisper-large-v3-mlx") -> None:
+    def __init__(self, model_path: str = "mlx-community/whisper-large-v3-turbo") -> None:
         self.model_path = model_path
         self.provider_name = "mlx"
 
@@ -137,36 +190,39 @@ class MlxProvider:
         glossary: list[str] | None = None,
         word_timestamps: bool = False,
     ) -> TranscriptionResult:
-        import mlx_whisper  # type: ignore[import-untyped]
+        mlx_whisper: Any = importlib.import_module("mlx_whisper")
+        initial_prompt = ", ".join(glossary) if glossary else None
 
-        initial_prompt = None
-        if glossary:
-            initial_prompt = ", ".join(glossary)
+        def run() -> dict[str, Any]:
+            result: dict[str, Any] = mlx_whisper.transcribe(
+                audio_path,
+                path_or_hf_repo=self.model_path,
+                language=language,
+                initial_prompt=initial_prompt,
+                word_timestamps=word_timestamps,
+                verbose=False,
+            )
+            return result
 
-        result = await asyncio.to_thread(
-            mlx_whisper.transcribe,
-            audio_path,
-            path_or_hf_repo=self.model_path,
-            language=language,
-            initial_prompt=initial_prompt,
-            word_timestamps=word_timestamps,
-            verbose=False,
-        )
+        result = await asyncio.to_thread(run)
 
         segments = []
         for seg in result.get("segments", []):
+            text = str(seg.get("text", "")).strip()
+            if not text:
+                continue
             segments.append(
                 Segment(
-                    start_ms=int(seg["start"] * 1000),
-                    end_ms=int(seg["end"] * 1000),
-                    text=seg["text"].strip(),
-                    confidence=None,
+                    start_ms=int(float(seg["start"]) * 1000),
+                    end_ms=int(float(seg["end"]) * 1000),
+                    text=text,
+                    confidence=_confidence_from_logprob(seg.get("avg_logprob")),
                     language=language,
                 )
             )
         return TranscriptionResult(
             segments=segments,
-            language=result.get("language", language),
+            language=str(result.get("language", language)),
             provider=self.provider_name,
             model_version=self.model_path,
         )
@@ -178,7 +234,8 @@ class MlxProvider:
 class CudaProvider:
     """faster-whisper on NVIDIA GPUs. NOT TESTED — no GPU available in dev.
 
-    Implementing behind the same interface for future server deployment.
+    Implemented behind the same interface for future server deployment. The
+    optional dependency faster-whisper is not installed in this repository.
     """
 
     def __init__(self, model_path: str = "large-v3") -> None:
@@ -195,37 +252,57 @@ class CudaProvider:
         word_timestamps: bool = False,
     ) -> TranscriptionResult:
         try:
-            from faster_whisper import WhisperModel  # type: ignore[import-not-found]
-        except ImportError as e:
-            raise RuntimeError("faster-whisper is not installed; cuda provider unavailable") from e
+            faster_whisper: Any = importlib.import_module("faster_whisper")
+        except ImportError as exc:
+            raise RuntimeError(
+                "faster-whisper is not installed; cuda provider unavailable"
+            ) from exc
 
         if self._model is None:
-            self._model = WhisperModel(self.model_path, device="cuda", compute_type="float16")
+            self._model = faster_whisper.WhisperModel(
+                self.model_path, device="cuda", compute_type="float16"
+            )
 
         initial_prompt = ", ".join(glossary) if glossary else None
-        segments_gen, info = await asyncio.to_thread(
-            self._model.transcribe,
-            audio_path,
-            language=language,
-            initial_prompt=initial_prompt,
-            word_timestamps=word_timestamps,
-            vad_filter=True,
-        )
 
+        def run() -> tuple[list[dict[str, object]], str]:
+            segments_gen, info = self._model.transcribe(
+                audio_path,
+                language=language,
+                initial_prompt=initial_prompt,
+                word_timestamps=word_timestamps,
+                vad_filter=True,
+            )
+            collected: list[dict[str, object]] = []
+            for seg in segments_gen:
+                collected.append(
+                    {
+                        "start": seg.start,
+                        "end": seg.end,
+                        "text": seg.text,
+                        "avg_logprob": getattr(seg, "avg_logprob", None),
+                    }
+                )
+            return collected, str(getattr(info, "language", language))
+
+        raw_segments, detected_language = await asyncio.to_thread(run)
         segments = []
-        for seg in segments_gen:
+        for seg in raw_segments:
+            text = str(seg["text"]).strip()
+            if not text:
+                continue
             segments.append(
                 Segment(
-                    start_ms=int(seg.start * 1000),
-                    end_ms=int(seg.end * 1000),
-                    text=seg.text.strip(),
-                    confidence=getattr(seg, "avg_logprob", None),
-                    language=language,
+                    start_ms=int(float(str(seg["start"])) * 1000),
+                    end_ms=int(float(str(seg["end"])) * 1000),
+                    text=text,
+                    confidence=_confidence_from_logprob(seg.get("avg_logprob")),
+                    language=detected_language,
                 )
             )
         return TranscriptionResult(
             segments=segments,
-            language=info.language,
+            language=detected_language,
             provider=self.provider_name,
             model_version=self.model_path,
         )
@@ -238,7 +315,7 @@ def get_stt_provider() -> SpeechToTextProvider:
         return FixtureProvider()
     if kind == "mlx":
         return MlxProvider(
-            model_path=settings.stt_model_path or "mlx-community/whisper-large-v3-mlx"
+            model_path=settings.stt_model_path or "mlx-community/whisper-large-v3-turbo"
         )
     if kind == "cuda":
         return CudaProvider(model_path=settings.stt_model_path or "large-v3")

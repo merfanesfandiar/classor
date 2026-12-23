@@ -1,0 +1,31 @@
+#!/usr/bin/env bash
+# STT evaluation harness wrapper.
+# Default: fixture STT provider only, no network, zero spend.
+# Real models are opt-in with --provider mlx (Apple Silicon) or cuda.
+set -euo pipefail
+
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+cd "$ROOT"
+
+if [ -f apps/processing/.env ]; then
+  set -a
+  # shellcheck disable=SC1091
+  . apps/processing/.env
+  set +a
+fi
+
+# The pipeline reads full service settings even when only the fixture STT
+# provider is used; harmless defaults let eval run without any services.
+export PROCESSING_DATABASE_URL="${PROCESSING_DATABASE_URL:-postgresql://eval:eval@localhost:5432/eval}"
+export PROCESSING_REDIS_URL="${PROCESSING_REDIS_URL:-redis://localhost:6379}"
+export PROCESSING_S3_ENDPOINT="${PROCESSING_S3_ENDPOINT:-http://localhost:9000}"
+export PROCESSING_S3_BUCKET="${PROCESSING_S3_BUCKET:-classor-eval}"
+export PROCESSING_S3_ACCESS_KEY="${PROCESSING_S3_ACCESS_KEY:-eval-dev-only}"
+export PROCESSING_S3_SECRET_KEY="${PROCESSING_S3_SECRET_KEY:-eval-dev-only-secret}"
+export PROCESSING_INTERNAL_TOKEN="${PROCESSING_INTERNAL_TOKEN:-eval-only-internal-token-change-me-0123456789}"
+export PROCESSING_ENVIRONMENT="${PROCESSING_ENVIRONMENT:-development}"
+export PROCESSING_STT_PROVIDER="${PROCESSING_STT_PROVIDER:-fixture}"
+
+export PYTHONPATH="$ROOT/apps/processing/src${PYTHONPATH:+:$PYTHONPATH}"
+# --project (not --directory) keeps caller-relative paths working from repo root.
+exec uv run --project "$ROOT/apps/processing" python -m classor_processing.stt_eval "$@"

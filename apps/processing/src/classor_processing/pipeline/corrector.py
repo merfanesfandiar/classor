@@ -4,19 +4,23 @@ from __future__ import annotations
 
 import json
 import re
-from dataclasses import dataclass
+from collections.abc import Callable
+from dataclasses import dataclass, replace
 from difflib import SequenceMatcher
+from typing import Any
 
-from classor_processing.providers.llm import get_llm_provider
+from classor_processing.providers.llm import LlmProvider, get_llm_provider
 from classor_processing.providers.stt import Segment
 
 # ---- Layer 1: deterministic correction ----
 
-# Persian/Arabic character normalization
 _ARABIC_TO_PERSIAN = str.maketrans(
     {
         "ي": "ی",  # Arabic yeh -> Persian yeh
+        "ى": "ی",  # Arabic alef maksura -> Persian yeh
         "ك": "ک",  # Arabic kaf -> Persian kaf
+        "ة": "ه",  # Arabic teh marbuta -> Persian heh
+        "ـ": "",  # tatweel
         "٠": "۰",
         "١": "۱",
         "٢": "۲",
@@ -27,62 +31,120 @@ _ARABIC_TO_PERSIAN = str.maketrans(
         "٧": "۷",
         "٨": "۸",
         "٩": "۹",
+        "\u200b": "",  # zero-width space
+        "\ufeff": "",
     }
 )
 
+_PERSIAN_LETTER = r"[\u0621-\u063a\u0641-\u064a\u0670-\u06d3]"
+_PERSIAN_PUNCT = "،؛؟!"
+
 
 def normalize_persian(text: str) -> str:
-    """Layer 1a: Persian text normalization.
+    """Layer 1a: deterministic Persian text normalization.
 
-    - Unify Arabic/Persian yeh and kaf
-    - Normalize half-spaces (ZWNJ) around Persian compounds
-    - Fix spacing around punctuation
-    - Unify digit convention (Persian digits per DESIGN.md)
+    - Unify Arabic/Persian yeh, kaf, heh and Arabic-Indic digits
+    - Normalize ZWNJ around common Persian prefixes and plural suffix
+    - Fix spacing around Persian punctuation without touching decimals
+    - Collapse whitespace
     """
     text = text.translate(_ARABIC_TO_PERSIAN)
-    # Normalize whitespace
+    text = text.replace("‌‌", "‌").replace(" ‌", "‌").replace("‌ ", "‌")
+
+    # Common prefixes written with a space instead of a half-space.
+    text = re.sub(
+        rf"(^|\s)(نمی|می|بی|نا)\s+(?={_PERSIAN_LETTER})",
+        r"\1\2‌",
+        text,
+    )
+    # Plural "ها" separated from the noun.
+    text = re.sub(
+        rf"({_PERSIAN_LETTER})\s+ها(?=(?:ی|یم|یت|یش|مان|تان|شان)?(?:\s|$|[{_PERSIAN_PUNCT}.]))",
+        r"\1‌ها",
+        text,
+    )
+    text = re.sub(r"\s+‌", "‌", text)
+    text = re.sub(r"‌\s+", "‌", text)
+    text = re.sub(r"‌+", "‌", text)
+
     text = re.sub(r"\s+", " ", text).strip()
-    # Fix half-space before common Persian suffixes (mi-, na-, be-, etc.)
-    # This is a simplified heuristic; full implementation would use a dictionary.
-    text = re.sub(r" (می|نمی|بی|نا)\s", r" \1‌", text)
-    # Fix spacing around punctuation: no space before, one space after
-    text = re.sub(r"\s*([،؛:!?])\s*", r"\1 ", text)
-    text = re.sub(r"\s*\.\s*", ". ", text)
-    # Remove double spaces
-    return re.sub(r"  +", " ", text).strip()
+
+    # No space before Persian punctuation; one space after unless end/closing.
+    text = re.sub(rf"\s+([{_PERSIAN_PUNCT}])", r"\1", text)
+    text = re.sub(rf"([{_PERSIAN_PUNCT}])(?=\S)", r"\1 ", text)
+    # Latin sentence punctuation: never break decimals or abbreviations like e.g.
+    text = re.sub(r"\s+\.", ".", text)
+    text = re.sub(r"\.(?=[^\s.\d])", ". ", text)
+    text = re.sub(r"\s+:", ":", text)
+    text = re.sub(r":(?=[^\s\d/])", ": ", text)
+    text = re.sub(r"\s+!", "!", text)
+    text = re.sub(r"!(?=\S)", "! ", text)
+    text = re.sub(r"\s+\?", "?", text)
+    text = re.sub(r"\?(?=\S)", "? ", text)
+    text = re.sub(r" {2,}", " ", text)
+    return text.strip()
+
+
+def _glossary_pattern(mis: str) -> re.Pattern[str]:
+    return re.compile(
+        r"(?<![\w\u0600-\u06FF])" + re.escape(mis) + r"(?![\w\u0600-\u06FF])",
+        re.IGNORECASE,
+    )
+
+
+def _literal_replacer(value: str) -> Callable[[re.Match[str]], str]:
+    """Build a replacement callable that never interprets backreferences."""
+
+    def replace_match(_match: re.Match[str]) -> str:
+        return value
+
+    return replace_match
 
 
 def glossary_replace(text: str, glossary: list[tuple[str, list[str]]]) -> str:
-    """Layer 1b: glossary-based replacement respecting word boundaries.
+    """Layer 1b: glossary replacement respecting word boundaries.
 
-    glossary: list of (canonical, [mis-transcriptions])
-    Returns text with mis-transcriptions replaced by canonical forms.
+    Longer mis-transcriptions are applied first so a short wrong form never
+    corrupts a longer one. Replacement is literal (no regex backreferences).
     """
+    replacements: list[tuple[str, str]] = []
     for canonical, mis_list in glossary:
+        canonical_text = canonical.strip()
+        if not canonical_text:
+            continue
         for mis in mis_list:
-            # Word-boundary aware replacement (case-insensitive for Latin terms)
-            pattern = r"(?<!\w)" + re.escape(mis) + r"(?!\w)"
-            text = re.sub(pattern, canonical, text, flags=re.IGNORECASE)
+            mis_text = mis.strip()
+            if not mis_text or mis_text.casefold() == canonical_text.casefold():
+                continue
+            replacements.append((mis_text, canonical_text))
+    replacements.sort(key=lambda item: len(item[0]), reverse=True)
+    for mis_text, canonical_text in replacements:
+        text = _glossary_pattern(mis_text).sub(_literal_replacer(canonical_text), text)
     return text
+
+
+def _mark_uncertain(segment: Segment) -> Segment:
+    low_confidence = segment.confidence is not None and segment.confidence < 0.65
+    return replace(segment, uncertain=segment.uncertain or low_confidence)
 
 
 def deterministic_correct(
     segments: list[Segment],
     glossary: list[tuple[str, list[str]]] | None = None,
 ) -> list[Segment]:
-    """Apply Layer 1 correction to all segments."""
+    """Apply Layer 1 correction to all segments, preserving timestamps."""
     glossary = glossary or []
-    result = []
+    result: list[Segment] = []
     for seg in segments:
         text = normalize_persian(seg.text)
         text = glossary_replace(text, glossary)
         result.append(
-            Segment(
-                start_ms=seg.start_ms,
-                end_ms=seg.end_ms,
-                text=text,
-                confidence=seg.confidence,
-                language=seg.language,
+            _mark_uncertain(
+                replace(
+                    seg,
+                    text=text,
+                    uncertain=seg.uncertain,
+                )
             )
         )
     return result
@@ -90,21 +152,21 @@ def deterministic_correct(
 
 # ---- Layer 2: LLM-assisted correction ----
 
-CORRECTION_PROMPT_VERSION = "v1"
+CORRECTION_PROMPT_VERSION = "correction/v2"
 
 CORRECTION_SYSTEM_PROMPT = """You are a transcript correction assistant for Persian university lectures.
 
 RULES (strictly enforced):
-1. Fix speech-recognition errors and terminology using the provided glossary and surrounding context.
-2. NEVER add, remove, summarize, or invent content. Keep the original meaning and the speaker's phrasing.
-3. Keep the segment structure: do not merge, split, or reorder segments.
-4. Write English technical terms in Latin script (not transliterated into Persian).
-5. Leave anything uncertain unchanged and mark it with [?].
-6. Do not change timestamps.
-7. Preserve all numbers, names, and proper nouns unless clearly misrecognized.
+1. Fix only speech-recognition errors, spacing, punctuation and technical terminology.
+2. Use the provided glossary for canonical spellings and keep English technical terms in Latin script.
+3. NEVER add, remove, summarize, explain, or invent content. Keep the speaker's wording and meaning.
+4. Keep the exact segment structure and order. Return exactly one corrected line per input segment.
+5. You MUST NOT change whether a line has [?]; leave any segment that appears genuinely uncertain unchanged and append [?] to flag it.
+6. Preserve all numbers, names and proper nouns unless clearly misrecognized.
+7. Preserve timestamps implicitly by outputting lines in the same order; do not emit timestamps.
 
-Output format: return ONLY the corrected text for each segment, one per line, in the same order.
-Do not add commentary, explanations, or markdown."""
+Output format: return ONLY JSON matching {"lines": ["...", "..."]} with exactly the same number of lines as the input segments.
+Do not add commentary, explanations, markdown or code fences."""
 
 
 @dataclass
@@ -117,8 +179,8 @@ class CorrectionResult:
 
 
 def _edit_distance_ratio(original: str, corrected: str) -> float:
-    """Compute similarity ratio (0.0 = completely different, 1.0 = identical)."""
-    return SequenceMatcher(None, original, corrected).ratio()
+    """Similarity ratio (0.0 = completely different, 1.0 = identical)."""
+    return SequenceMatcher(None, original.strip(), corrected.strip()).ratio()
 
 
 def validate_llm_output(
@@ -133,62 +195,80 @@ def validate_llm_output(
             f"segment count changed: {len(original_segments)} -> {len(corrected_segments)}",
         )
 
-    total_original = sum(len(s.text) for s in original_segments)
-    sum(len(s.text) for s in corrected_segments)
-    if total_original == 0:
-        return True, ""
-
-    # Check per-segment change ratio
-    for i, (orig, corr) in enumerate(zip(original_segments, corrected_segments, strict=False)):
-        if orig.text.strip() == corr.text.strip():
-            continue
-        ratio = _edit_distance_ratio(orig.text, corr.text)
-        if ratio < (1.0 - max_change_ratio):
-            return False, f"segment {i} changed too much (similarity={ratio:.2f})"
-
-    # Check timestamps unchanged
     for i, (orig, corr) in enumerate(zip(original_segments, corrected_segments, strict=False)):
         if orig.start_ms != corr.start_ms or orig.end_ms != corr.end_ms:
             return False, f"segment {i} timestamps changed"
+        if not corr.text.strip():
+            return False, f"segment {i} became empty"
+        if orig.text.strip() == corr.text.strip():
+            continue
+        similarity = _edit_distance_ratio(orig.text, corr.text)
+        if similarity < (1.0 - max_change_ratio):
+            return False, f"segment {i} changed too much (similarity={similarity:.2f})"
+
+    original_length = sum(len(seg.text.strip()) for seg in original_segments)
+    corrected_length = sum(len(seg.text.strip()) for seg in corrected_segments)
+    if original_length > 0:
+        ratio = corrected_length / original_length
+        if ratio < 0.75 or ratio > 1.35:
+            return False, f"total length changed too much (ratio={ratio:.2f})"
 
     return True, ""
+
+
+def _apply_uncertainty_markers(segments: list[Segment]) -> list[Segment]:
+    result: list[Segment] = []
+    for seg in segments:
+        flagged = "[?]" in seg.text
+        text = seg.text.replace("[?]", "").strip()
+        result.append(
+            _mark_uncertain(
+                replace(
+                    seg,
+                    text=text or seg.text.replace("[?]", "").strip(),
+                    uncertain=seg.uncertain or flagged,
+                )
+            )
+        )
+    return result
 
 
 async def llm_correct(
     segments: list[Segment],
     glossary: list[tuple[str, list[str]]] | None = None,
     window_size: int = 10,
+    *,
+    llm: LlmProvider | None = None,
+    max_change_ratio: float = 0.35,
 ) -> CorrectionResult:
-    """Apply Layer 2 (LLM) correction with validation and fallback.
+    """Apply Layer 2 (LLM) correction with strict validation and fallback.
 
-    Processes segments in context-aware windows. Validates each window's output.
-    Falls back to deterministic result if validation fails.
+    Processes segments in context-aware windows. Any window that fails schema,
+    count, timestamp or edit-distance validation rejects the whole LLM pass and
+    falls back to the deterministic Layer 1 result.
     """
     glossary = glossary or []
-    llm = get_llm_provider()
+    provider: Any = llm if llm is not None else get_llm_provider()
 
-    # Layer 1 first (always applied)
     layer1_segments = deterministic_correct(segments, glossary)
 
-    # Build windows
     corrected = list(layer1_segments)
     llm_rejected = False
     rejection_reason = ""
+
+    glossary_hint = ""
+    if glossary:
+        glossary_hint = "Glossary (canonical <- mis-transcriptions):\n"
+        for canonical, mis_list in glossary:
+            glossary_hint += f"  {canonical} <- {', '.join(mis_list)}\n"
 
     for window_start in range(0, len(layer1_segments), window_size):
         window_end = min(window_start + window_size, len(layer1_segments))
         window = layer1_segments[window_start:window_end]
 
-        # Build glossary hint
-        glossary_hint = ""
-        if glossary:
-            glossary_hint = "\nGlossary (canonical <- mis-transcriptions):\n"
-            for canonical, mis_list in glossary:
-                glossary_hint += f"  {canonical} <- {', '.join(mis_list)}\n"
-
-        user_prompt = f"{glossary_hint}\nSegments to correct:\n"
-        for seg in window:
-            user_prompt += f"{seg.text}\n"
+        user_prompt = f"{glossary_hint}\nSegments to correct ({len(window)} segments, cluster {window_start}):\n"
+        for idx, seg in enumerate(window):
+            user_prompt += f"{idx + 1}. {seg.text}\n"
 
         try:
             correction_schema: dict[str, object] = {
@@ -197,56 +277,58 @@ async def llm_correct(
                 "required": ["lines"],
                 "additionalProperties": False,
             }
-            llm_result = await llm.generate_structured(
+            llm_result = await provider.generate_structured(
                 CORRECTION_SYSTEM_PROMPT,
                 user_prompt,
                 schema=correction_schema,
                 temperature=0.0,
             )
             llm_data = json.loads(llm_result.content)
-            llm_lines = llm_data["lines"]
+            if not isinstance(llm_data, dict):
+                raise ValueError("LLM output is not a JSON object")
+            llm_lines = llm_data.get("lines")
+            if not isinstance(llm_lines, list) or not all(
+                isinstance(line, str) for line in llm_lines
+            ):
+                raise ValueError("LLM output lines must be an array of strings")
 
             if len(llm_lines) != len(window):
                 llm_rejected = True
                 rejection_reason = f"line count mismatch: {len(window)} -> {len(llm_lines)}"
                 break
 
-            # Build corrected segments for this window
             window_corrected = []
             for i, seg in enumerate(window):
+                raw_line = llm_lines[i].strip()
+                flagged = "[?]" in raw_line
+                clean_line = raw_line.replace("[?]", "").strip()
                 window_corrected.append(
-                    Segment(
-                        start_ms=seg.start_ms,
-                        end_ms=seg.end_ms,
-                        text=llm_lines[i],
-                        confidence=seg.confidence,
-                        language=seg.language,
-                    )
+                    replace(seg, text=clean_line, uncertain=seg.uncertain or flagged)
                 )
-
-            # Validate
-            is_valid, reason = validate_llm_output(window, window_corrected)
+            is_valid, reason = validate_llm_output(
+                window,
+                window_corrected,
+                max_change_ratio=max_change_ratio,
+            )
             if not is_valid:
                 llm_rejected = True
                 rejection_reason = reason
                 break
 
-            # Apply correction
             for i, seg in enumerate(window_corrected):
                 corrected[window_start + i] = seg
         except (json.JSONDecodeError, KeyError, TypeError, ValueError) as exc:
             llm_rejected = True
-            rejection_reason = f"LLM output invalid: {exc}"
+            rejection_reason = f"LLM output invalid: {type(exc).__name__}"
             break
-        except Exception as e:
+        except Exception as exc:  # provider/network errors fall back safely
             llm_rejected = True
-            rejection_reason = str(e)
+            rejection_reason = f"LLM call failed: {type(exc).__name__}"
             break
 
     if llm_rejected:
-        # Fall back to Layer 1 result
         return CorrectionResult(
-            segments=layer1_segments,
+            segments=_apply_uncertainty_markers(layer1_segments),
             raw_segments=segments,
             method="deterministic",
             llm_rejected=True,
@@ -254,7 +336,7 @@ async def llm_correct(
         )
 
     return CorrectionResult(
-        segments=corrected,
+        segments=_apply_uncertainty_markers(corrected),
         raw_segments=segments,
         method="llm",
     )

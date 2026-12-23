@@ -20,6 +20,7 @@
     "py:test": "uv run --directory apps/processing pytest",
     "py:check": "pnpm py:lint && pnpm py:typecheck && pnpm py:test",
     "notes:eval": "bash scripts/notes-eval",
+    "stt:eval": "bash scripts/stt-eval",
     "check:all": "pnpm check && pnpm py:check",
     "prepare": "husky",
     "dev:web": "pnpm --filter @classor/web dev",

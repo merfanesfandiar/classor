@@ -1,0 +1,44 @@
+{
+  "name": "data-structures",
+  "description": "ساختمان داده: پشته و درخت جستجوی دودویی",
+  "glossary": [
+    ["درخت دودویی جستجو", ["درخت دو دویی جستجو", "درخت دودویی جوستجو"]],
+    ["O(n)", ["O of n"]],
+    ["O(1)", ["O one"]],
+    ["Binary Search Tree", ["باینری سرچ تری"]]
+  ],
+  "segments": [
+    {
+      "start_ms": 0,
+      "end_ms": 5200,
+      "text": "امروز درباره ي درخت دو دویی جستجو صحبت مي كنيم.",
+      "confidence": 0.9,
+      "expected": "امروز درباره ی درخت دودویی جستجو صحبت می‌کنیم.",
+      "expected_uncertain": false
+    },
+    {
+      "start_ms": 5200,
+      "end_ms": 10400,
+      "text": "در انگليسي به آن باینری سرچ تری مي گويند.",
+      "confidence": 0.88,
+      "expected": "در انگلیسی به آن Binary Search Tree می‌گویند.",
+      "expected_uncertain": false
+    },
+    {
+      "start_ms": 10400,
+      "end_ms": 16000,
+      "text": "جستجو در بدترين حالت پيچيدگي زماني O of n دارد.",
+      "confidence": 0.82,
+      "expected": "جستجو در بدترین حالت پیچیدگی زمانی O(n) دارد.",
+      "expected_uncertain": false
+    },
+    {
+      "start_ms": 16000,
+      "end_ms": 21000,
+      "text": "عمليات push و pop هر دو O one هستند.",
+      "confidence": 0.51,
+      "expected": "عملیات push و pop هر دو O(1) هستند.",
+      "expected_uncertain": true
+    }
+  ]
+}
