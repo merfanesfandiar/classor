@@ -44,10 +44,17 @@ inside Iran, with no foreign runtime dependencies.
 
 - **Accounts and sessions** — signup, login, logout, logout-all, password reset, opaque
   server-side sessions in HttpOnly cookies, Argon2id password hashing.
-- **Courses and lectures** — create courses and lecture sessions, upload lecture audio through the
-  web app into S3-compatible storage (MinIO in development), track processing status.
+- **Courses and lectures** — create courses and lecture sessions, upload lecture audio as a
+  resumable multipart upload directly to S3-compatible storage (MinIO in development), track
+  processing status.
 - **Audio-to-transcript pipeline** — STT adapter interface with fixture, Apple Silicon MLX, and
-  NVIDIA CUDA implementations (CUDA is untested); transcript correction and glossary support.
+  NVIDIA CUDA implementations (CUDA is untested); Celery worker with durable Postgres job state,
+  per-chunk checkpoints and resume, cancel/retry/delete, deterministic Persian normalization and
+  glossary correction plus validated LLM correction with fallback, and per-course glossary editor.
+- **Transcript UI** — best-effort in-app recorder with IndexedDB chunk recovery, processing
+  stepper, audio playback from short-lived signed URLs, segment seeking/highlighting,
+  raw/corrected toggle, corrected-segment editing, uncertain highlights, and an STT evaluation
+  harness (`pnpm stt:eval`).
 - **Structured note generation** — a resumable LLM pipeline that turns a corrected transcript into
   a validated block document, with outline/section calls, formula and diagram validation,
   transcript coverage tracking, added-content limits, token budgets, and optional disk caching.
@@ -67,7 +74,9 @@ inside Iran, with no foreign runtime dependencies.
 - Whiteboard photo OCR and image blocks (the `image` block is reserved and rejected).
 - Flashcards, quizzes, summaries, grounded chat, homework help, and study planner.
 - PDF export and payments.
-- A tested live STT or LLM provider. The fixture providers are the only ones exercised by tests.
+- A production-selected STT or LLM provider. Fixture providers power tests and defaults; the MLX
+  STT provider was exercised locally with Whisper tiny/small (RTF only, not quality-validated),
+  while CUDA and a live LLM endpoint remain untested.
 - Production deployment manifests.
 
 ---
@@ -231,10 +240,18 @@ This creates `demo@classor.local` for local development only.
 pnpm dev
 ```
 
-`pnpm dev` starts Docker services, the web app on **http://localhost:3000**, and the processing
-service on **http://localhost:8001**. It copies missing `.env` files from the examples first.
+`pnpm dev` starts Docker services, the web app on **http://localhost:3000**, the processing
+service on **http://localhost:8001**, and a Celery worker that claims transcription jobs. It
+copies missing `.env` files from the examples first.
 
-Run only the web app with `pnpm dev:web` if the services are already running.
+Run only the web app with `pnpm dev:web` if the services are already running. To run the worker
+manually (with `apps/processing/.env` loaded):
+
+```bash
+cd apps/processing
+set -a && . ./.env && set +a
+PYTHONPATH=src uv run celery -A classor_processing.tasks:celery_app worker --loglevel=info --pool=solo
+```
 
 ---
 
@@ -245,39 +262,46 @@ variable; the most important ones are summarized below.
 
 ### Web app (`apps/web/.env`)
 
-| Variable                          | Purpose                                                              |
-| --------------------------------- | -------------------------------------------------------------------- |
-| `NODE_ENV`                        | `development` or `production`; production disables dev-only surfaces |
-| `APP_URL`                         | Public origin used for CSRF origin checks and absolute URLs          |
-| `DATABASE_URL`                    | PostgreSQL connection for the `app` schema                           |
-| `REDIS_URL`                       | Redis for rate limiting, lockouts, and exclusive locks               |
-| `S3_ENDPOINT` / `S3_BUCKET`       | S3-compatible storage endpoint and bucket                            |
-| `S3_ACCESS_KEY` / `S3_SECRET_KEY` | Storage credentials (dev-only values in the example)                 |
-| `PROCESSING_INTERNAL_URL`         | Private base URL of the processing service                           |
-| `PROCESSING_INTERNAL_TOKEN`       | Shared secret (minimum 32 characters) for web → processing calls     |
-| `SEED_PASSWORD`                   | Optional password for the dev demo user                              |
-| `LLM_TOKEN_BUDGET_PER_USER`       | Per-user token cap across all lectures; `0` means unlimited          |
+| Variable                                                | Purpose                                                              |
+| ------------------------------------------------------- | -------------------------------------------------------------------- |
+| `NODE_ENV`                                              | `development` or `production`; production disables dev-only surfaces |
+| `APP_URL`                                               | Public origin used for CSRF origin checks and absolute URLs          |
+| `DATABASE_URL`                                          | PostgreSQL connection for the `app` schema                           |
+| `REDIS_URL`                                             | Redis for rate limiting, lockouts, and exclusive locks               |
+| `S3_ENDPOINT` / `S3_BUCKET`                             | S3-compatible storage endpoint and bucket                            |
+| `S3_PUBLIC_ENDPOINT`                                    | Browser-visible storage origin for direct uploads/playback           |
+| `S3_ACCESS_KEY` / `S3_SECRET_KEY`                       | Storage credentials (dev-only values in the example)                 |
+| `PROCESSING_INTERNAL_URL`                               | Private base URL of the processing service                           |
+| `PROCESSING_INTERNAL_TOKEN`                             | Shared secret (minimum 32 characters) for web → processing calls     |
+| `UPLOAD_MAX_SIZE_BYTES` / `UPLOAD_MAX_DURATION_SECONDS` | Audio upload limits (defaults 2 GB / 3 h)                            |
+| `AUDIO_URL_TTL_SECONDS`                                 | Lifetime of signed playback URLs (default 300 s)                     |
+| `AUDIO_RETENTION_DAYS`                                  | `0` keeps audio forever; positive values schedule deletion (§10)     |
+| `SEED_PASSWORD`                                         | Optional password for the dev demo user                              |
+| `LLM_TOKEN_BUDGET_PER_USER`                             | Per-user token cap across all lectures; `0` means unlimited          |
 
 ### Processing service (`apps/processing/.env`)
 
-| Variable                                  | Purpose                                                            |
-| ----------------------------------------- | ------------------------------------------------------------------ |
-| `PROCESSING_DATABASE_URL`                 | PostgreSQL connection (reserved for future worker state)           |
-| `PROCESSING_REDIS_URL`                    | Redis connection (future Celery broker)                            |
-| `PROCESSING_S3_*`                         | Storage endpoint, bucket, and credentials                          |
-| `PROCESSING_INTERNAL_TOKEN`               | Shared secret required on every internal request                   |
-| `PROCESSING_STT_PROVIDER`                 | `fixture` (default), `mlx`, or `cuda` (untested)                   |
-| `PROCESSING_STT_MODEL_PATH`               | MLX model repository id or local path                              |
-| `PROCESSING_LLM_PROVIDER`                 | `fixture` (default) or `openai-compatible` (untested)              |
-| `PROCESSING_LLM_MODEL`                    | Model name reported by the hosted provider                         |
-| `PROCESSING_LLM_BASE_URL`                 | OpenAI-compatible base URL                                         |
-| `PROCESSING_LLM_API_KEY`                  | Provider API key (never logged)                                    |
-| `PROCESSING_LLM_GATEWAYS`                 | Comma-separated gateway URLs for ordered failover                  |
-| `PROCESSING_ENVIRONMENT`                  | `development` or `production`; fixture providers refuse production |
-| `PROCESSING_LLM_TOKEN_BUDGET_PER_USER`    | Per-user budget enforced with the web app                          |
-| `PROCESSING_LLM_TOKEN_BUDGET_PER_LECTURE` | Per-lecture budget enforced by the pipeline                        |
-| `PROCESSING_LLM_CACHE_DIR`                | Private directory for the resumable LLM-call cache                 |
-| `PROCESSING_LLM_PRICE_PER_1K_TOKENS`      | Price table for cost estimation, e.g. `model:input:output`         |
+| Variable                                           | Purpose                                                             |
+| -------------------------------------------------- | ------------------------------------------------------------------- |
+| `PROCESSING_DATABASE_URL`                          | PostgreSQL connection (validated; reserved for future worker state) |
+| `PROCESSING_REDIS_URL`                             | Redis connection / Celery broker                                    |
+| `PROCESSING_WEB_INTERNAL_URL`                      | Web internal origin used by workers for claims and callbacks        |
+| `PROCESSING_S3_*`                                  | Storage endpoint, bucket, and credentials                           |
+| `PROCESSING_INTERNAL_TOKEN`                        | Shared secret required on every internal request                    |
+| `PROCESSING_STT_PROVIDER`                          | `fixture` (default), `mlx`, or `cuda` (untested)                    |
+| `PROCESSING_STT_MODEL_PATH`                        | MLX model repository id or local path                               |
+| `PROCESSING_STT_LANGUAGE`                          | Spoken-language hint (default `fa`)                                 |
+| `PROCESSING_CHUNK_SECONDS` / `..._OVERLAP_SECONDS` | Chunking window and overlap for long audio                          |
+| `PROCESSING_LLM_PROVIDER`                          | `fixture` (default) or `openai-compatible` (untested)               |
+| `PROCESSING_LLM_MODEL`                             | Model name reported by the hosted provider                          |
+| `PROCESSING_LLM_BASE_URL`                          | OpenAI-compatible base URL                                          |
+| `PROCESSING_LLM_API_KEY`                           | Provider API key (never logged)                                     |
+| `PROCESSING_LLM_GATEWAYS`                          | Comma-separated gateway URLs for ordered failover                   |
+| `PROCESSING_ENVIRONMENT`                           | `development` or `production`; fixture providers refuse production  |
+| `PROCESSING_LLM_TOKEN_BUDGET_PER_USER`             | Per-user budget enforced with the web app                           |
+| `PROCESSING_LLM_TOKEN_BUDGET_PER_LECTURE`          | Per-lecture budget enforced by the pipeline                         |
+| `PROCESSING_LLM_CACHE_DIR`                         | Private directory for the resumable LLM-call cache                  |
+| `PROCESSING_LLM_PRICE_PER_1K_TOKENS`               | Price table for cost estimation, e.g. `model:input:output`          |
 
 Fixture providers are refused in production. The hosted LLM adapter and the CUDA STT provider
 are implemented but have not been tested against a real endpoint or GPU.
@@ -303,6 +327,7 @@ are implemented but have not been tested against a real endpoint or GPU.
 | `pnpm db:seed`                                        | Create the dev demo user (requires `SEED_PASSWORD`)    |
 | `pnpm --filter @classor/web db:generate`              | Generate a migration after a schema change             |
 | `pnpm notes:eval`                                     | Run the fixture-only note-quality evaluation           |
+| `pnpm stt:eval`                                       | Run the STT evaluation harness (fixture by default)    |
 
 ---
 
@@ -388,40 +413,75 @@ state-changing request passes an Origin/Referer CSRF check. Errors use one stabl
 }
 ```
 
-| Method   | Path                               | Purpose                                      |
-| -------- | ---------------------------------- | -------------------------------------------- |
-| `GET`    | `/health`                          | Health and dependency check                  |
-| `POST`   | `/auth/signup`                     | Create an account                            |
-| `POST`   | `/auth/login`                      | Start a session                              |
-| `POST`   | `/auth/logout`                     | End the current session                      |
-| `POST`   | `/auth/logout-all`                 | End all sessions                             |
-| `GET`    | `/auth/me`                         | Current user                                 |
-| `POST`   | `/auth/password-reset/request`     | Request a reset token                        |
-| `POST`   | `/auth/password-reset/confirm`     | Consume a reset token                        |
-| `GET`    | `/courses`                         | List courses                                 |
-| `POST`   | `/courses`                         | Create a course                              |
-| `GET`    | `/glossary`                        | List glossary terms for a course             |
-| `POST`   | `/glossary`                        | Add a glossary term                          |
-| `DELETE` | `/glossary`                        | Delete a glossary term                       |
-| `GET`    | `/lectures`                        | List lecture sessions                        |
-| `POST`   | `/lectures`                        | Create a lecture session                     |
-| `GET`    | `/lectures/{id}`                   | Lecture detail                               |
-| `DELETE` | `/lectures/{id}`                   | Delete a lecture and its data                |
-| `POST`   | `/lectures/{id}/audio`             | Upload lecture audio                         |
-| `GET`    | `/lectures/{id}/transcript`        | Read raw or corrected transcript             |
-| `GET`    | `/lectures/{id}/notes`             | Read the current note                        |
-| `POST`   | `/lectures/{id}/notes`             | Generate notes from the corrected transcript |
-| `GET`    | `/notes/{id}`                      | Note, current document, and metadata         |
-| `DELETE` | `/notes/{id}`                      | Delete a note and its versions/runs          |
-| `PATCH`  | `/notes/{id}/blocks/{blockId}`     | Edit one block (appends a version)           |
-| `POST`   | `/notes/{id}/sections/{sectionId}` | Regenerate one section (appends a version)   |
-| `GET`    | `/notes/{id}/versions`             | List versions                                |
-| `GET`    | `/notes/{id}/versions/{versionId}` | Read a specific version                      |
-| `POST`   | `/notes/{id}/versions/{versionId}` | Restore a version by appending a new one     |
-| `GET`    | `/notes/{id}/runs/{runId}`         | Generation-run status and metadata           |
+| Method   | Path                                             | Purpose                                      |
+| -------- | ------------------------------------------------ | -------------------------------------------- |
+| `GET`    | `/health`                                        | Health and dependency check                  |
+| `POST`   | `/auth/signup`                                   | Create an account                            |
+| `POST`   | `/auth/login`                                    | Start a session                              |
+| `POST`   | `/auth/logout`                                   | End the current session                      |
+| `POST`   | `/auth/logout-all`                               | End all sessions                             |
+| `GET`    | `/auth/me`                                       | Current user                                 |
+| `POST`   | `/auth/password-reset/request`                   | Request a reset token                        |
+| `POST`   | `/auth/password-reset/confirm`                   | Consume a reset token                        |
+| `GET`    | `/courses`                                       | List courses                                 |
+| `POST`   | `/courses`                                       | Create a course                              |
+| `GET`    | `/glossary`                                      | List glossary terms for a course             |
+| `POST`   | `/glossary`                                      | Add a glossary term                          |
+| `PATCH`  | `/glossary/{id}`                                 | Edit a glossary term                         |
+| `DELETE` | `/glossary/{id}`                                 | Delete a glossary term                       |
+| `GET`    | `/lectures`                                      | List lecture sessions                        |
+| `POST`   | `/lectures`                                      | Create a lecture session                     |
+| `GET`    | `/lectures/{id}`                                 | Lecture detail                               |
+| `DELETE` | `/lectures/{id}`                                 | Delete a lecture and its data                |
+| `GET`    | `/lectures/{id}/audio`                           | Audio, pending upload, and job state         |
+| `POST`   | `/lectures/{id}/audio`                           | Create a resumable upload intent             |
+| `DELETE` | `/lectures/{id}/audio/{audioFileId}`             | Discard a pending upload                     |
+| `GET`    | `/lectures/{id}/audio/{audioFileId}/parts`       | List uploaded/missing parts                  |
+| `POST`   | `/lectures/{id}/audio/{audioFileId}/parts`       | Presign requested parts                      |
+| `POST`   | `/lectures/{id}/audio/{audioFileId}/complete`    | Validate content and enqueue job             |
+| `GET`    | `/lectures/{id}/audio/playback`                  | Short-lived signed playback URL              |
+| `POST`   | `/lectures/{id}/cancel`                          | Cancel active processing                     |
+| `POST`   | `/lectures/{id}/retry`                           | Retry a failed/cancelled job                 |
+| `GET`    | `/lectures/{id}/transcript`                      | Read raw or corrected transcript             |
+| `PATCH`  | `/lectures/{id}/transcript/segments/{segmentId}` | Edit a corrected segment                     |
+| `GET`    | `/lectures/{id}/notes`                           | Read the current note                        |
+| `POST`   | `/lectures/{id}/notes`                           | Generate notes from the corrected transcript |
+| `GET`    | `/notes/{id}`                                    | Note, current document, and metadata         |
+| `DELETE` | `/notes/{id}`                                    | Delete a note and its versions/runs          |
+| `PATCH`  | `/notes/{id}/blocks/{blockId}`                   | Edit one block (appends a version)           |
+| `POST`   | `/notes/{id}/sections/{sectionId}`               | Regenerate one section (appends a version)   |
+| `GET`    | `/notes/{id}/versions`                           | List versions                                |
+| `GET`    | `/notes/{id}/versions/{versionId}`               | Read a specific version                      |
+| `POST`   | `/notes/{id}/versions/{versionId}`               | Restore a version by appending a new one     |
+| `GET`    | `/notes/{id}/runs/{runId}`                       | Generation-run status and metadata           |
 
-The processing service exposes separate internal endpoints under `/internal/*`, protected by a
-shared-secret header and intended for the private network only.
+The processing service exposes separate internal endpoints under `/internal/*` (`/internal/jobs`
+to enqueue transcription, `/internal/notes/*` for notes), protected by a shared-secret header and
+intended for the private network only. The worker calls token-protected web endpoints under
+`/api/v1/internal/processing/jobs/*` for claims, checkpoints, transcripts, completion and failure.
+
+---
+
+## Audio-to-transcript experience
+
+- **Dashboard** — lectures grouped by course with status, duration, date, and a link to the
+  course glossary; create a course/lecture inline.
+- **Upload panel** — pick an audio file or resume an unfinished upload by selecting the same file;
+  multipart upload directly to storage with progress and retry; discard pending upload with
+  confirmation.
+- **In-app recorder** — best-effort MediaRecorder capture with 5 s chunks saved in IndexedDB,
+  recover-after-reload, and an honest warning that mobile browsers may stop capture when the tab
+  is backgrounded or the screen locks. For important lectures, record with the phone's recorder and
+  upload the file.
+- **Processing stepper** — upload → prepare → transcribe → correct → ready, with progress,
+  cancellation while active, retry on failure, and calm Persian error messages.
+- **Transcript panel** — corrected/raw toggle, audio playback from short-lived signed URLs,
+  play-from-segment seeking and active highlight, corrected-text editing (raw is immutable),
+  uncertain and edited badges.
+- **Glossary editor** — per-course canonical terms and known mis-transcriptions feeding
+  deterministic and LLM correction.
+
+Architecture and verification details: [`docs/architecture.md`](docs/architecture.md) §18.
 
 ---
 
@@ -482,6 +542,21 @@ configured.
 See [`docs/note-quality-rubric.md`](docs/note-quality-rubric.md) for the rubric and
 [`docs/prompts.md`](docs/prompts.md) for prompt design and injection policy.
 
+### STT evaluation
+
+```bash
+pnpm stt:eval
+pnpm stt:eval --audio lecture.wav --reference-dir refs --provider mlx --model /path/to/model
+```
+
+The STT harness reports word error rate, character error rate, technical-term accuracy,
+real-time factor (RTF), and a side-by-side word diff against optional references. The default
+`fixture` provider needs no network or model weights and writes a deterministic report; real
+providers are opt-in (`--provider mlx|cuda`, `--model`). A committed fixture report lives at
+[`docs/stt-eval-fixture-report.md`](docs/stt-eval-fixture-report.md) (it exercises scoring, not
+real-model accuracy). Local Apple Silicon RTF measurements and the unverified items are recorded
+in [`docs/architecture.md`](docs/architecture.md) §16.
+
 ---
 
 ## Testing and quality gates
@@ -494,12 +569,16 @@ This runs:
 
 - **Web:** type-aware ESLint, strict TypeScript, and Vitest.
   - Unit tests for pure logic, schemas, formatters, edit drafts, and API parsers.
-  - Integration tests against real PostgreSQL and Redis from Docker Compose: authentication,
-    ownership scoping, notes API, versions, edits, section regeneration, concurrency, and failure
-    paths.
+  - Integration tests against real PostgreSQL, Redis, and MinIO from Docker Compose:
+    authentication, ownership scoping, notes API, versions, edits, section regeneration,
+    concurrency, resumable uploads and content validation, job state machine, cancel/retry,
+    raw-transcript immutability, internal-token checks, and failure paths.
 - **Processing:** Ruff, mypy (strict), and pytest.
-  - Note schema agreement, pipeline stages, failure modes, provider retries/failover, budgets,
-    caching/resume, internal API validation, and the evaluation harness.
+  - Note schema agreement, note pipeline stages and failure modes, provider retries/failover,
+    budgets, caching/resume, internal API validation, note eval harness, audio
+    normalization/chunking/merging, correction golden fixtures and over-edit rejection, worker
+    checkpoint/resume/cancel/retry pipelines, and STT eval harness. Real-provider contract tests
+    are skipped with explicit reasons when hardware/weights are unavailable.
 
 Integration tests create and migrate a dedicated `classor_test` database automatically; start
 Docker services first. Pre-commit hooks run type checks and linting through Husky and lint-staged.
@@ -558,9 +637,20 @@ is isolated behind the adapter interfaces.
 
 ## Known limitations
 
-- **No live AI provider has been tested.** The fixture providers are deterministic test doubles;
-  the OpenAI-compatible LLM adapter and CUDA STT provider are implemented but unverified against
-  real services.
+- **No live LLM provider has been tested.** The fixture LLM provider is a deterministic test
+  double; the OpenAI-compatible LLM adapter is implemented but unverified against a real endpoint.
+- **CUDA STT is untested.** It requires an NVIDIA GPU and `faster-whisper`, neither available on
+  this machine.
+- **Real Persian-lecture STT quality is unmeasured.** The MLX provider produced RTF measurements on
+  Apple Silicon with tiny/small Whisper models (§16), but on a non-lecture sample without a
+  reference transcript; no golden Persian technical lecture exists yet, and large-v3/turbo models
+  were not downloaded in this environment.
+- **Real phone recording is unverified.** The in-app recorder was checked in desktop Chromium
+  only; mobile browser background/lock-screen capture is not reliable and the UI says so. Audio
+  upload resume requires reselecting the same file name and size after a reload.
+- **No SSE/Web Push yet.** Processing progress uses 2 s polling while a job is active. Upload
+  intents have no expiry scheduler, and audio-retention cleanup is an internal endpoint that must
+  be scheduled externally.
 - **No live cost figure is available.** Fixture token counts are synthetic, so estimated cost in
   fixture runs is zero by design. Real per-lecture cost requires a configured price table and a
   live evaluation run.

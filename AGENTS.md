@@ -87,7 +87,7 @@ cp apps/web/.env.example apps/web/.env
 cp apps/processing/.env.example apps/processing/.env
 docker compose up -d                  # Postgres, Redis, MinIO
 
-# Run — one command brings up services + web + processing
+# Run — one command brings up services + web + processing + Celery worker
 pnpm dev                              # web :3000, processing :8001 (auto-copies .env if missing)
 pnpm dev:web                          # web only (services must already be up)
 
@@ -105,6 +105,10 @@ pnpm py:lint / pnpm py:typecheck / pnpm py:test
 # Note-quality eval (fixture provider, zero network/spend by default;
 # --live is opt-in via NOTES_EVAL_LIVE=1 + price table + --max-cost-usd)
 pnpm notes:eval
+
+# STT eval (fixture provider by default, zero network/spend;
+# real models opt-in via --provider mlx|cuda and --model)
+pnpm stt:eval
 
 # Database (web app schema)
 pnpm db:migrate                       # apply migrations (needs compose services up)
